@@ -1,4 +1,4 @@
-"""Prepare the Telegram APK with a distinct ID for side-by-side installation."""
+"""Prepare the Telegram app clone with its own package ID."""
 
 import hashlib
 import re

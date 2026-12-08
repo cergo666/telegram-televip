@@ -75,7 +75,7 @@ final class UpdateDialog {
                 "Telegram %s  ·  TeleVip %s", notes.optString("telegram_version"), notes.optString("module_tag"));
         content.addView(text(version, 16, palette.textPrimary, true, 8));
         if (UpdateManager.PARALLEL_PACKAGE.equals(activity.getPackageName())) {
-            content.addView(text(russian ? "Параллельная установка" : "Side-by-side edition",
+            content.addView(text(russian ? "Клон приложения" : "App clone",
                     13, palette.textSecondary, false, 8));
         }
 

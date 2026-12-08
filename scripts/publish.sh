@@ -20,9 +20,9 @@ cat >> "$notes" <<NOTES
 - Android versionCode: $code. APK подписан ключом этого репозитория.
 
 - [Обычная сборка](https://github.com/cergo666/telegram-televip/releases/download/$tag/$web_apk) использует пакет \`org.telegram.messenger.web\`. Для установки поверх официальной Web-версии требуется переустановка из-за смены подписи.
-- [Параллельная сборка](https://github.com/cergo666/telegram-televip/releases/download/$tag/$parallel_apk) использует пакет \`org.telegram.messenger.tvp\` и устанавливается рядом с официальной.
+- [Клон приложения](https://github.com/cergo666/telegram-televip/releases/download/$tag/$parallel_apk) использует пакет \`org.telegram.messenger.tvp\` и устанавливается рядом с официальной.
 
-При обновлении скачивайте APK своего варианта. Сборку 74220 нужно один раз обновить вручную через обычный APK.
+При обновлении скачивайте APK своего варианта.
 
 Исходники модуля с патчем приложены. Публичный репозиторий Telegram for Android — [DrKLO/Telegram](https://github.com/DrKLO/Telegram).
 NOTES

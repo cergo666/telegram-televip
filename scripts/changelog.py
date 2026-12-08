@@ -215,12 +215,8 @@ def main():
             "component": "build",
             "version": "",
             "groups": [{"title": {}, "items": [
-                {"ru": "Окно обновления показывает русский или английский по языку системы.",
-                 "en": "The update dialog displays Russian or English based on the system language."},
-                {"ru": "Кнопки установки и отмены видны на небольших экранах.",
-                 "en": "The download and cancel buttons remain visible on small screens."},
-                {"ru": "В релизе остались APK с версиями Telegram и TeleVip в именах.",
-                 "en": "Release APK filenames include the Telegram and TeleVip versions."},
+                {"ru": "Вариант с отдельным пакетом называется «Клон приложения».",
+                 "en": "The variant with its own package is labelled “App clone”."},
             ]}],
         })
     changelog = {
