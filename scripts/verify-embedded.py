@@ -1,11 +1,12 @@
 """Verify the stored inputs in the signed LSPatch wrapper."""
 
+import sys
 from hashlib import file_digest, sha256
 from pathlib import Path
 from struct import unpack
 from zipfile import ZIP_STORED, ZipFile
 
-output = Path("build/telegram-televip.apk")
+output = Path(sys.argv[1])
 with ZipFile(output) as apk, output.open("rb") as raw:
     with apk.open("assets/lspatch/modules/com.magiii.televipnext.apk") as embedded, \
             Path("build/TeleVip.apk").open("rb") as module:
@@ -13,7 +14,7 @@ with ZipFile(output) as apk, output.open("rb") as raw:
             raise SystemExit("Unexpected TeleVip APK")
 
     asset = "assets/lspatch/origin.apk"
-    source = Path("build/Telegram.apk")
+    source = Path(sys.argv[2])
     entry = apk.getinfo(asset)
     size = source.stat().st_size
     if entry.compress_type != ZIP_STORED or entry.compress_size != size or entry.file_size != size:

@@ -1,22 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-package=org.telegram.messenger.web
+launch() {
+    local package=$1 logs
+    adb logcat -c
+    adb shell am start -W -n "$package/org.telegram.ui.LaunchActivity"
+
+    for attempt in {1..30}; do
+        logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
+        if [[ "$logs" == *'Telegram updater hook installed'* &&
+              "$logs" == *'Checking GitHub Releases for build'* ]] &&
+            adb shell pidof "$package" >/dev/null; then
+            printf '%s\n' "$logs"
+            adb shell am force-stop "$package"
+            return 0
+        fi
+        sleep 2
+    done
+
+    adb logcat -d -t 1500 | tail -250
+    return 1
+}
+
+web=org.telegram.messenger.web
+parallel=org.telegram.messenger.tvp
+parallel_apk=$(jq -er --arg package "$parallel" '.apks[$package]' build/build-info.json)
+adb install build/Telegram.apk
+adb install "build/$parallel_apk"
+adb shell pm path "$web"
+adb shell pm path "$parallel"
+launch "$parallel"
+adb install -r "build/$parallel_apk"
+adb uninstall "$web"
 adb install build/telegram-televip.apk
-adb logcat -c
-adb shell am start -W -n "$package/org.telegram.ui.LaunchActivity"
-
-hook_ready='Telegram updater hook installed'
-release_check='Checking GitHub Releases for build'
-for attempt in {1..30}; do
-    logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
-    if [[ "$logs" == *"$hook_ready"* && "$logs" == *"$release_check"* ]] &&
-        adb shell pidof "$package" >/dev/null; then
-        printf '%s\n' "$logs"
-        exit 0
-    fi
-    sleep 2
-done
-
-adb logcat -d -t 1500 | tail -250
-exit 1
+launch "$web"

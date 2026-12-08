@@ -34,6 +34,12 @@ replace(java / "TeleVip.java",
         '        if (!runSafe("ConfigManager.loadAndRead", ConfigManager::loadAndRead)) failed++;\n'
         '        HideUpdateApp.init();')
 
+replace(java / "Clients/ClientManager.java", "return this.pkg.equals(pkg);",
+        'return this.pkg.equals(pkg) || (this == TelegramWeb && "org.telegram.messenger.tvp".equals(pkg));')
+scope = project / "app/src/main/resources/META-INF/xposed/scope.list"
+if scope.exists():
+    scope.write_text(scope.read_text().rstrip() + "\norg.telegram.messenger.tvp\n")
+
 gradle = project / "app/build.gradle"
 source_version = re.search(r'^\s*versionName "([^"]+)"', gradle.read_text(), re.MULTILINE)
 if not source_version or source_version[1] != info["module_tag"].removeprefix("v"):
@@ -45,3 +51,5 @@ replacement = Path("patches/UpdateManager.java").read_text()
 updater.write_text(replacement.replace("@BUILD_CODE@", str(info["version_code"]))
                    .replace("@TELEGRAM_VERSION@", info["telegram_version"])
                    .replace("@MODULE_TAG@", info["module_tag"]))
+
+(java / "updater/UpdateDialog.java").write_text(Path("patches/UpdateDialog.java").read_text())

@@ -1,0 +1,33 @@
+{
+  "telegram:13.4.6": {
+    "minor news feed fixes": "Исправлены мелкие ошибки в ленте новостей.",
+    "Korean, Bulgarian, Serbian, Croatian, Slovenian, Bosnian, Macedonian languages support in speech to text": "В распознавании речи добавлена поддержка корейского, болгарского, сербского, хорватского, словенского, боснийского и македонского языков.",
+    "minor bug fixes: emoji suggestions tapping, pkpass preview not showing, glitches in section pages, other": "Исправлены подсказки эмодзи, предпросмотр файлов .pkpass и сбои на страницах разделов.",
+    "crash fixes": "Устранены причины аварийного завершения приложения."
+  },
+  "televip:v1.5.1": {
+    "clients: verify latest official releases and fix Nekogram 13.4.4 pinned dialogs mapping": "Проверена совместимость со свежими версиями клиентов. Исправлена обработка закреплённых чатов в Nekogram 13.4.4.",
+    "backup: add Settings Backup & Restore and Vault Account State with owner guard": "Добавлены резервное копирование и восстановление настроек, а также проверка владельца при работе с данными хранилища.",
+    "vault: unify Deleted & Edited archives into Centralized Vault with .zip/.json backup": "Архивы удалённых и отредактированных сообщений объединены в одном хранилище с резервными копиями в ZIP и JSON.",
+    "diagnostics: add direct bug reporting to @televipnext_bot with crash log buffer and framework detection": "Отчёты об ошибках можно отправлять в @televipnext_bot. К ним можно приложить журнал сбоев и сведения о фреймворке.",
+    "messages: add remote wipe guard, media vault, chat shortcut, jump, ignore-own, and bubble highlight": "Добавлены защита от удалённого стирания, хранилище медиа, ярлык чата, переход к сообщению, исключение своих сообщений и подсветка пузыря.",
+    "messages: upgrade Deleted Messages with Vault, composable badges, and full R8 support": "Обновлён раздел удалённых сообщений. Добавлены интеграция с хранилищем, составные значки и полная поддержка R8.",
+    "profile: classify ShowUserID across 19 clients with native bindings and automatic suppression": "Проверено отображение ID пользователя в 19 клиентах. Если у клиента есть своя функция, дубль скрывается.",
+    "configs: support read-and-disable int/enum native config bindings": "Добавлена поддержка чтения и отключения встроенных настроек с числовыми и перечисляемыми значениями.",
+    "clients: update auto-mapping and hooks for latest 19 client releases": "Обновлены автоматическое сопоставление классов и хуки для 19 клиентов.",
+    "ui: add option to disable pull up to next channel": "Добавлена настройка, отключающая переход к следующему каналу жестом вверх.",
+    "audit: harden Vault, Settings Backup, diagnostics, hooks, and R8 mappings": "Улучшена надёжность хранилища, резервного копирования, диагностики, хуков и сопоставления классов после R8.",
+    "assets: self-heal stale module APK path on hot updates in JsonAssetReader and Translator": "JsonAssetReader и Translator заново находят APK модуля, если его путь изменился при горячем обновлении.",
+    "messages: sharpen deleted trash badge icon opacity and vector geometry": "Улучшены контраст и векторная форма значка удалённого сообщения.",
+    "messages: fix channelId sign, multi-account, and push-delete marking in ShowDeletedMessages": "В ShowDeletedMessages исправлены знак channelId, работа нескольких аккаунтов и пометка удаления из push-уведомлений.",
+    "ui: stabilize MutualContactBadge rendering on animated avatars and story rings": "Значок общего контакта теперь стабильнее отображается на анимированных аватарах и кольцах историй.",
+    "privacy: resolve TextView subclasses for SettingsActivity subtitleView in HidePhone": "HidePhone теперь находит нужные подзаголовки SettingsActivity, даже когда они используют подклассы TextView.",
+    "ui: resolve localized Telegram strings by key on R8-shrunk clients": "Локализованные строки Telegram теперь находятся по ключу в клиентах после обработки R8.",
+    "translator: translate TL_iv$RichMessage trees instead of returning TL_textWithEntities": "Переводчик обрабатывает структуру TL_iv$RichMessage целиком и сохраняет формат сообщения.",
+    "ci: use --first-parent in changelog generation": "Чейнджлог в CI теперь строится по основной линии истории коммитов.",
+    "credits: merge PR #4 by @imshiratama (superseded by 9e874ef)": "Влит PR №4 от @imshiratama. Его изменение позднее заменено коммитом 9e874ef.",
+    "credits: update README features and add CarlosR7, 小囡囡, imshiratama, and riolove1 to credits": "Обновлено описание возможностей и добавлены авторы в благодарности.",
+    "ui: extract LocalDialogCatalog and shared UiChatPickerPage": "Каталог диалогов и общая страница выбора чата вынесены в отдельные компоненты.",
+    "obfuscate: prune dead fallback branches and gate fork scans": "Удалены неиспользуемые запасные ветки. Уточнены условия сканирования форков."
+  }
+}

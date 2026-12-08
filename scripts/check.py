@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare Telegram Web and the latest stable TeleVip Next release."""
 
+import base64
 import json
 import os
 import re
@@ -9,6 +10,7 @@ from pathlib import Path
 
 TELEGRAM_URL = "https://telegram.org/dl/android/apk"
 TELEGRAM_PACKAGE = "org.telegram.messenger.web"
+PARALLEL_PACKAGE = "org.telegram.messenger.tvp"
 TELEGRAM_CERT = "49c1522548ebacd46ce322b6fd47f6092bb745d0f88082145caf35e14dcc38e1"
 MODULE_REPO = "doandat943/TeleVip-Next-LSPosed"
 
@@ -47,6 +49,19 @@ def published_build(repo):
     return data
 
 
+def max_tested_web_version(tag):
+    path = "app/src/main/java/com/magiii/televipnext/Clients/ClientManager.java"
+    payload = json.loads(run("gh", "api", f"repos/{MODULE_REPO}/contents/{path}",
+                             "--method", "GET", "-f", f"ref={tag}"))
+    source = base64.b64decode(payload["content"]).decode()
+    match = re.search(r'TelegramWeb\("org\.telegram\.messenger\.web"[^\n]*,\s*"([0-9.]+)"\)', source)
+    return match[1] if match else None
+
+
+def version_tuple(version):
+    return tuple(int(part) for part in version.split("."))
+
+
 def write_output(needed):
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a") as stream:
@@ -59,6 +74,7 @@ def main():
     (directory / "build-info.json").unlink(missing_ok=True)
     repo = os.environ.get("GITHUB_REPOSITORY", "cergo666/telegram-televip")
     previous = published_build(repo)
+    first_parallel = bool(previous and PARALLEL_PACKAGE not in previous.get("apks", {}))
     module = latest(MODULE_REPO)
     module_tag = module["tag_name"]
     if not re.fullmatch(r"v?[0-9]+(?:\.[0-9]+)+", module_tag):
@@ -71,7 +87,7 @@ def main():
     except subprocess.CalledProcessError:
         print("Telegram HEAD failed. Checking the APK directly.")
         etag = ""
-    if (previous and etag and etag == previous["telegram_etag"]
+    if (previous and not first_parallel and etag and etag == previous["telegram_etag"]
             and module_tag == previous["module_tag"]):
         print(f"Unchanged CDN ETag and TeleVip {module_tag}.")
         write_output(False)
@@ -94,18 +110,36 @@ def main():
 
     telegram_version = package["versionName"]
     telegram_code = int(package["versionCode"])
-    if previous and (telegram_version, telegram_code, module_tag) == (
-            previous["telegram_version"], previous["telegram_code"], previous["module_tag"]):
+    telegram_changed = previous is None or (telegram_version, telegram_code) != (
+        previous["telegram_version"], previous["telegram_code"])
+    module_changed = previous is None or module_tag != previous["module_tag"]
+    if not (telegram_changed or module_changed or first_parallel):
         print("Telegram manifest and TeleVip release are unchanged.")
         write_output(False)
         return
 
+    supported = max_tested_web_version(module_tag)
+    if not supported or version_tuple(telegram_version) > version_tuple(supported):
+        print(f"Waiting for a TeleVip release verified with Telegram Web {telegram_version}. "
+              f"TeleVip {module_tag} reports support through {supported or 'an unknown version'}.")
+        write_output(False)
+        return
+
+    filename = f"Telegram-{telegram_version}-TeleVip-{module_tag.removeprefix('v')}"
     version_code = max(telegram_code, previous["version_code"] if previous else 0) + 1
     data = {
         "telegram_version": telegram_version,
         "telegram_code": telegram_code,
         "telegram_etag": etag,
         "module_tag": module_tag,
+        "telegram_changed": telegram_changed,
+        "module_changed": module_changed,
+        "first_parallel": first_parallel,
+        "module_tested_web_version": supported,
+        "apks": {
+            TELEGRAM_PACKAGE: f"{filename}-web.apk",
+            PARALLEL_PACKAGE: f"{filename}-parallel.apk",
+        },
         "version_code": version_code,
     }
     (directory / "build-info.json").write_text(json.dumps(data, indent=2) + "\n")
