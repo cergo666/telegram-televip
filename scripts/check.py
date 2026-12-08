@@ -36,16 +36,18 @@ def published_build(repo):
     if release is None:
         return None
 
-    for name in ("telegram-televip.apk", "build-info.json"):
-        if not any(asset["name"] == name for asset in release["assets"]):
-            raise RuntimeError(f"Latest release is missing {name}")
-
+    names = {asset["name"] for asset in release["assets"]}
+    if "build-info.json" not in names:
+        raise RuntimeError("Latest release is missing build-info.json")
     data = json.loads(run(
         "gh", "release", "download", release["tag_name"], "--repo", repo,
         "--pattern", "build-info.json", "--output", "-",
     ))
     if release["tag_name"] != f"build-{data['version_code']}":
         raise RuntimeError("Published tag and versionCode differ")
+    expected_apks = set(data.get("apks", {}).values())
+    if not any(name.endswith(".apk") for name in names) or expected_apks - names:
+        raise RuntimeError("Latest release is missing a declared APK")
     return data
 
 
@@ -74,6 +76,7 @@ def main():
     (directory / "build-info.json").unlink(missing_ok=True)
     repo = os.environ.get("GITHUB_REPOSITORY", "cergo666/telegram-televip")
     previous = published_build(repo)
+    client_changed = os.environ.get("REBUILD_CLIENT") == "true"
     first_parallel = bool(previous and PARALLEL_PACKAGE not in previous.get("apks", {}))
     module = latest(MODULE_REPO)
     module_tag = module["tag_name"]
@@ -87,7 +90,7 @@ def main():
     except subprocess.CalledProcessError:
         print("Telegram HEAD failed. Checking the APK directly.")
         etag = ""
-    if (previous and not first_parallel and etag and etag == previous["telegram_etag"]
+    if (previous and not first_parallel and not client_changed and etag and etag == previous["telegram_etag"]
             and module_tag == previous["module_tag"]):
         print(f"Unchanged CDN ETag and TeleVip {module_tag}.")
         write_output(False)
@@ -113,7 +116,7 @@ def main():
     telegram_changed = previous is None or (telegram_version, telegram_code) != (
         previous["telegram_version"], previous["telegram_code"])
     module_changed = previous is None or module_tag != previous["module_tag"]
-    if not (telegram_changed or module_changed or first_parallel):
+    if not (telegram_changed or module_changed or first_parallel or client_changed):
         print("Telegram manifest and TeleVip release are unchanged.")
         write_output(False)
         return
@@ -135,6 +138,7 @@ def main():
         "telegram_changed": telegram_changed,
         "module_changed": module_changed,
         "first_parallel": first_parallel,
+        "client_changed": client_changed,
         "module_tested_web_version": supported,
         "apks": {
             TELEGRAM_PACKAGE: f"{filename}-web.apk",

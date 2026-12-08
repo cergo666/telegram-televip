@@ -46,6 +46,4 @@ python3 scripts/clone.py build/Telegram.apk "$work/parallel-unsigned.apk"
 patch "$work/Parallel.apk" "$parallel_apk" "$parallel_package" --name 'Telegram TeleVip'
 unset APK_KEYSTORE_PASSWORD
 
-# The first published app expects this exact asset name when checking for updates.
-cp "build/$web_apk" build/telegram-televip.apk
-(cd build && sha256sum "$web_apk" "$parallel_apk" telegram-televip.apk > telegram-televip.apk.sha256)
+(cd build && sha256sum "$web_apk" "$parallel_apk" > SHA256SUMS)

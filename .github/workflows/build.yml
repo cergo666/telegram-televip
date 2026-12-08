@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      rebuild_client:
+        description: Publish a manual update of this repository’s APK changes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +31,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          REBUILD_CLIENT: ${{ inputs.rebuild_client }}
         run: |
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager 'build-tools;36.0.0'
           python3 scripts/check.py

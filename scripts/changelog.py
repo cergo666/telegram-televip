@@ -174,18 +174,28 @@ def markdown(changelog):
     def plain(text):
         return re.sub(r"([\\`*_{}\[\]<>|])", r"\\\1", text)
 
-    lines = ["## Что изменилось"]
-    for section in changelog["sections"]:
-        name = "Telegram Web" if section["component"] == "telegram" else "TeleVip Next"
-        lines.extend(["", f"### {name} {section['version']}", ""])
-        if not section["groups"]:
-            lines.append("Заметки к этой версии не опубликованы в проверенных источниках.")
-        for block in section["groups"]:
-            lines.extend([f"**{plain(block['title']['ru'])}**", ""])
-            lines.extend(f"- {plain(item.get('ru') or item['en'])}" for item in block["items"])
-            lines.append("")
-        lines.extend([f"[Оригинал и источник]({section['source']})"])
-    return "\n".join(lines) + "\n"
+    lines = []
+    for language, header in (("ru", "Что изменилось"), ("en", "Changelog")):
+        lines.extend([f"## {header}", ""])
+        for section in changelog["sections"]:
+            component = section["component"]
+            names = {"telegram": "Telegram Web", "televip": "TeleVip Next",
+                     "build": "Сборка" if language == "ru" else "Build"}
+            name = names[component]
+            lines.extend([f"### {name} {section['version']}".rstrip(), ""])
+            if not section["groups"]:
+                lines.append("Заметки к этой версии не опубликованы в проверенных источниках."
+                             if language == "ru" else "No notes found for this version.")
+            for block in section["groups"]:
+                title = block["title"].get(language)
+                if title:
+                    lines.extend([f"**{plain(title)}**", ""])
+                lines.extend(f"- {plain(item.get(language) or item['en'])}" for item in block["items"])
+                lines.append("")
+            if section.get("source"):
+                label = "Источник" if language == "ru" else "Source"
+                lines.extend([f"[{label}]({section['source']})", ""])
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main():
@@ -200,6 +210,19 @@ def main():
     if args.initial or info.get("first_parallel") or info["module_changed"]:
         sections.append(module_section(info["module_tag"]))
     translate(sections)
+    if info.get("client_changed"):
+        sections.append({
+            "component": "build",
+            "version": "",
+            "groups": [{"title": {}, "items": [
+                {"ru": "Окно обновления показывает русский или английский по языку системы.",
+                 "en": "The update dialog displays Russian or English based on the system language."},
+                {"ru": "Кнопки установки и отмены видны на небольших экранах.",
+                 "en": "The download and cancel buttons remain visible on small screens."},
+                {"ru": "В релизе остались APK с версиями Telegram и TeleVip в именах.",
+                 "en": "Release APK filenames include the Telegram and TeleVip versions."},
+            ]}],
+        })
     changelog = {
         "tag": f"build-{info['version_code']}",
         "telegram_version": info["telegram_version"],

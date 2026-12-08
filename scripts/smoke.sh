@@ -32,5 +32,6 @@ adb shell pm path "$parallel"
 launch "$parallel"
 adb install -r "build/$parallel_apk"
 adb uninstall "$web"
-adb install build/telegram-televip.apk
+web_apk=$(jq -er --arg package "$web" '.apks[$package]' build/build-info.json)
+adb install "build/$web_apk"
 launch "$web"

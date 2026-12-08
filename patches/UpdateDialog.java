@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Resources;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.SpannableString;
@@ -16,7 +17,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.magiii.televipnext.language.Translator;
 import com.magiii.televipnext.settings.ui.UiDesign;
 import com.magiii.televipnext.virtuals.ActionBar.Theme;
 
@@ -28,16 +28,12 @@ final class UpdateDialog {
     private final UpdateManager.ReleaseInfo release;
     private final UiDesign.Palette palette;
     private final boolean russian;
-    private boolean russianNotes;
 
     private UpdateDialog(Activity activity, UpdateManager.ReleaseInfo release) {
         this.activity = activity;
         this.release = release;
         palette = UiDesign.Palette.of(Theme.isLight());
-        String language = Translator.getSelectedLanguage();
-        russian = "ru".equals(language) || (Translator.LANG_AUTO.equals(language)
-                && "ru".equals(activity.getResources().getConfiguration().getLocales().get(0).getLanguage()));
-        russianNotes = russian;
+        russian = "ru".equals(Resources.getSystem().getConfiguration().getLocales().get(0).getLanguage());
     }
 
     static void show(Activity activity, UpdateManager.ReleaseInfo release) {
@@ -66,7 +62,7 @@ final class UpdateDialog {
         AlertDialog dialog = new AlertDialog.Builder(activity, theme)
                 .setTitle(russian ? "Доступно обновление" : "Update available")
                 .setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(russian ? "Отмена" : "Cancel", null)
                 .setPositiveButton(russian ? "Скачать APK" : "Download APK",
                         (window, button) -> open(release.apkUrl))
                 .show();
@@ -74,7 +70,6 @@ final class UpdateDialog {
     }
 
     private void fill(LinearLayout content) {
-        content.removeAllViews();
         JSONObject notes = release.changelog;
         String version = notes == null ? release.tag : String.format(
                 "Telegram %s  ·  TeleVip %s", notes.optString("telegram_version"), notes.optString("module_tag"));
@@ -91,19 +86,7 @@ final class UpdateDialog {
             return;
         }
 
-        TextView language = text(russianNotes ? "Read in English" : "Читать по-русски",
-                14, palette.accentBlue, true, 12);
-        language.setMinHeight(dp(48));
-        language.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        language.setOnClickListener(view -> {
-            russianNotes = !russianNotes;
-            fill(content);
-        });
-        LinearLayout links = new LinearLayout(activity);
-        links.addView(language, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        links.addView(githubLink("GitHub"));
-        content.addView(links);
+        content.addView(githubLink("GitHub"));
         for (int i = 0; i < sections.length(); i++) {
             JSONObject section = sections.optJSONObject(i);
             if (section != null) content.addView(sectionView(section));
@@ -118,15 +101,20 @@ final class UpdateDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         layout.bottomMargin = dp(10);
         card.setLayoutParams(layout);
-        String name = "telegram".equals(section.optString("component")) ? "Telegram Web" : "TeleVip Next";
-        TextView header = text(name + " " + section.optString("version"), 16,
+        String name;
+        switch (section.optString("component")) {
+            case "telegram": name = "Telegram Web"; break;
+            case "televip": name = "TeleVip Next"; break;
+            default: name = russian ? "Сборка" : "Build";
+        }
+        TextView header = text((name + " " + section.optString("version")).trim(), 16,
                 palette.textPrimary, true, 8);
         header.setAccessibilityHeading(true);
         card.addView(header);
 
         JSONArray groups = section.optJSONArray("groups");
         if (groups == null || groups.length() == 0) {
-            card.addView(text(russianNotes ? "Заметки к этой версии не найдены."
+            card.addView(text(russian ? "Заметки к этой версии не найдены."
                     : "No notes found for this version.", 14, palette.textSecondary, false, 8));
             return card;
         }
@@ -160,7 +148,7 @@ final class UpdateDialog {
     private String localized(JSONObject text) {
         if (text == null) return "";
         String original = text.optString("en");
-        return russianNotes ? text.optString("ru", original) : original;
+        return russian ? text.optString("ru", original) : original;
     }
 
     private LinearLayout column() {

@@ -169,8 +169,6 @@ public final class UpdateManager {
             Matcher variant = APK_NAME.matcher(name);
             if (variant.matches() && variant.group(1).equals(parallel ? "parallel" : "web")) {
                 apkUrl = url;
-            } else if (apkUrl == null && !parallel && name.equals("telegram-televip.apk")) {
-                apkUrl = url;
             } else if (name.equals("changelog.json")) {
                 changelogUrl = url;
             }
