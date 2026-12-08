@@ -3,7 +3,7 @@ run-name: ${{ github.event_name == 'schedule' && 'Hourly release check' || input
 
 on:
   schedule:
-    - cron: '37 * * * *'
+    - cron: '50 * * * *'
   workflow_dispatch:
     inputs:
       rebuild_client:
