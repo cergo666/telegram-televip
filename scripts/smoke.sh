@@ -1,16 +1,35 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+start_launcher() {
+    local package=$1 component result
+    component=$(adb shell cmd package resolve-activity --brief \
+        -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tail -n 1)
+    [[ "$component" == "$package/"* ]]
+    result=$(adb shell am start -W -a android.intent.action.MAIN \
+        -c android.intent.category.LAUNCHER -n "$component")
+    printf '%s\n' "$result"
+    grep -Fxq 'Status: ok' <<< "$result"
+}
+
+main_process_is_healthy() {
+    local package=$1 crash
+    crash=$(adb logcat -b crash -d -s AndroidRuntime:E)
+    [[ "$crash" != *"Process: $package, PID:"* ]] && adb shell pidof "$package" >/dev/null
+}
+
 launch() {
     local package=$1 logs
-    adb logcat -c
-    adb shell am start -W -n "$package/org.telegram.ui.LaunchActivity"
+    adb logcat -b all -c
+    start_launcher "$package"
 
     for attempt in {1..30}; do
         logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
         if [[ "$logs" == *'Telegram updater hook installed'* &&
               "$logs" == *'Checking GitHub Releases for build'* ]] &&
             adb shell pidof "$package" >/dev/null; then
+            sleep 2
+            main_process_is_healthy "$package"
             printf '%s\n' "$logs"
             adb shell am force-stop "$package"
             return 0
@@ -37,11 +56,11 @@ adb install "build/$web_apk"
 launch "$web"
 
 # A fresh process in the same interval should keep the last-check timestamp.
-adb logcat -c
-adb shell am start -W -n "$web/org.telegram.ui.LaunchActivity"
+adb logcat -b all -c
+start_launcher "$web"
 sleep 4
 logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
 [[ "$logs" == *'Telegram updater hook installed'* ]]
 [[ "$logs" != *'Checking GitHub Releases for build'* ]]
-adb shell pidof "$web" >/dev/null
+main_process_is_healthy "$web"
 printf 'Verified that restarting Telegram did not repeat the update check.\n'

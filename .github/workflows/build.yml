@@ -1,8 +1,9 @@
 name: Build Telegram with TeleVip
+run-name: ${{ github.event_name == 'schedule' && 'Hourly release check' || inputs.verify_current && 'Android smoke test (no release)' || 'Manual build or release check' }}
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
     inputs:
       rebuild_client:
@@ -11,6 +12,10 @@ on:
         default: false
       overwrite_current:
         description: Replace the APKs in the latest release and preserve its changelog
+        type: boolean
+        default: false
+      verify_current:
+        description: Build the current version and test it without publishing
         type: boolean
         default: false
 
@@ -36,12 +41,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REBUILD_CLIENT: ${{ inputs.rebuild_client }}
-          OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
+          OVERWRITE_CURRENT: ${{ inputs.overwrite_current || inputs.verify_current }}
         run: |
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager 'build-tools;36.0.0'
           python3 scripts/check.py
       - name: Prepare release changelog
-        if: steps.check.outputs.needed == 'true' && !inputs.overwrite_current
+        if: steps.check.outputs.needed == 'true' && !inputs.overwrite_current && !inputs.verify_current
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -57,10 +62,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore Gradle dependencies
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        if: steps.check.outputs.needed == 'true'
+        with:
+          cache-cleanup: on-success
       - name: Build patched TeleVip module
         if: steps.check.outputs.needed == 'true'
         env:
-          OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
+          OVERWRITE_CURRENT: ${{ inputs.overwrite_current || inputs.verify_current }}
         run: |
           test -d "$ANDROID_HOME/platforms/android-36" || sdkmanager 'platforms;android-36'
           bash scripts/build-module.sh
@@ -110,16 +120,56 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Launch signed APK on Android
+      - name: Identify Android emulator cache
+        id: android
+        run: |
+          echo "image=$ANDROID_HOME/system-images/android-35/google_apis/x86_64" >> "$GITHUB_OUTPUT"
+          echo "emulator=$(sha256sum "$ANDROID_HOME/emulator/source.properties" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Restore clean Android emulator
+        id: emulator-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.android/avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+            ${{ steps.android.outputs.image }}
+          key: avd-v1-${{ runner.os }}-${{ runner.arch }}-35-google-apis-${{ steps.android.outputs.emulator }}
+      - name: Prepare clean Android snapshot
+        if: steps.emulator-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          avd-name: televip-ci
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 360
+          script: adb shell getprop sys.boot_completed
+      - name: Save clean Android emulator
+        if: steps.emulator-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.android/avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+            ${{ steps.android.outputs.image }}
+          key: ${{ steps.emulator-cache.outputs.cache-primary-key }}
+      - name: Smoke-test signed APKs before publishing
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          avd-name: televip-ci
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           emulator-boot-timeout: 360
           script: bash scripts/smoke.sh
       - name: Publish GitHub release
+        if: ${{ !inputs.verify_current }}
         env:
           GH_TOKEN: ${{ github.token }}
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
