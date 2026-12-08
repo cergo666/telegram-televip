@@ -67,32 +67,33 @@ def group(english, russian, items):
 
 def telegram_section(version, code):
     section = {"component": "telegram", "version": version, "source": TELEGRAM_URL, "groups": []}
-    try:
-        feed = run("curl", "-fsSL", "--max-time", "15", "--max-filesize", "2000000", BETA_FEED)
-    except subprocess.CalledProcessError:
-        print("Telegram Beta feed unavailable.")
-        return section
-
-    parser = TelegramPosts()
-    parser.feed(feed)
     # Telegram encodes the distribution variant in the last manifest digit.
     build_numbers = {code, code // 10}
-    for post, message in reversed(parser.posts):
-        if not re.fullmatch(r"TAndroidBeta/\d+", post, re.IGNORECASE):
+    for url in (BETA_FEED, f"{BETA_FEED}?q={code // 10}"):
+        try:
+            feed = run("curl", "-fsSL", "--max-time", "15", "--max-filesize", "2000000", url)
+        except subprocess.CalledProcessError:
+            print("Telegram Beta feed unavailable.")
             continue
-        lines = message.strip().splitlines()
-        if not lines:
-            continue
-        header = re.fullmatch(r"(\d+(?:\.\d+)+)\s*\((\d+)\)", lines[0].strip())
-        if not header or header[1] != version or int(header[2]) not in build_numbers:
-            continue
-        items = [re.sub(r"^\s*[-•–]\s*", "", line).strip() for line in lines[1:] if line.strip()]
-        if items:
-            section["source"] = f"https://t.me/{post}"
-            section["groups"].append(group("From the official Android Beta channel",
-                                           "Из официального канала Android Beta",
-                                           [item[:600] for item in items[:MAX_ITEMS]]))
-            return section
+
+        parser = TelegramPosts()
+        parser.feed(feed)
+        for post, message in reversed(parser.posts):
+            if not re.fullmatch(r"TAndroidBeta/\d+", post, re.IGNORECASE):
+                continue
+            lines = message.strip().splitlines()
+            if not lines:
+                continue
+            header = re.fullmatch(r"(\d+(?:\.\d+)+)\s*\((\d+)\)", lines[0].strip())
+            if not header or header[1] != version or int(header[2]) not in build_numbers:
+                continue
+            items = [re.sub(r"^\s*[-•–]\s*", "", line).strip() for line in lines[1:] if line.strip()]
+            if items:
+                section["source"] = f"https://t.me/{post}"
+                section["groups"].append(group("From the official Android Beta channel",
+                                               "Из официального канала Android Beta",
+                                               [item[:600] for item in items[:MAX_ITEMS]]))
+                return section
     return section
 
 
