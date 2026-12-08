@@ -6,10 +6,10 @@ start_launcher() {
     component=$(adb shell cmd package resolve-activity --brief \
         -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tail -n 1)
     [[ "$component" == "$package/"* ]]
-    result=$(adb shell am start -W -a android.intent.action.MAIN \
+    result=$(adb shell am start -a android.intent.action.MAIN \
         -c android.intent.category.LAUNCHER -n "$component")
     printf '%s\n' "$result"
-    grep -Fxq 'Status: ok' <<< "$result"
+    [[ "$result" != *'Error:'* ]]
 }
 
 main_process_is_healthy() {
@@ -18,20 +18,16 @@ main_process_is_healthy() {
     [[ "$crash" != *"Process: $package, PID:"* ]] && adb shell pidof "$package" >/dev/null
 }
 
-launch() {
-    local package=$1 logs
-    adb logcat -b all -c
-    start_launcher "$package"
-
+wait_for_startup() {
+    local package=$1 require_check=$2 logs foreground
     for attempt in {1..30}; do
         logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
-        if [[ "$logs" == *'Telegram updater hook installed'* &&
-              "$logs" == *'Checking GitHub Releases for build'* ]] &&
-            adb shell pidof "$package" >/dev/null; then
+        foreground=$(adb shell dumpsys activity activities | grep -E 'topResumedActivity=|mResumedActivity:' || true)
+        if [[ "$logs" == *'Telegram updater hook installed'* && "$foreground" == *"$package/"* ]] &&
+            [[ "$require_check" == false || "$logs" == *'Checking GitHub Releases for build'* ]]; then
             sleep 2
             main_process_is_healthy "$package"
             printf '%s\n' "$logs"
-            adb shell am force-stop "$package"
             return 0
         fi
         sleep 2
@@ -39,6 +35,14 @@ launch() {
 
     adb logcat -d -t 1500 | tail -250
     return 1
+}
+
+launch() {
+    local package=$1
+    adb logcat -b all -c
+    start_launcher "$package"
+    wait_for_startup "$package" true
+    adb shell am force-stop "$package"
 }
 
 web=org.telegram.messenger.web
@@ -58,7 +62,7 @@ launch "$web"
 # A fresh process in the same interval should keep the last-check timestamp.
 adb logcat -b all -c
 start_launcher "$web"
-sleep 4
+wait_for_startup "$web" false
 logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
 [[ "$logs" == *'Telegram updater hook installed'* ]]
 [[ "$logs" != *'Checking GitHub Releases for build'* ]]
