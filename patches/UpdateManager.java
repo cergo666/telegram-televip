@@ -57,7 +57,7 @@ public final class UpdateManager {
     static final String WEB_PACKAGE = "org.telegram.messenger.web";
     static final String PARALLEL_PACKAGE = "org.telegram.messenger.tvp";
     private static final Pattern APK_NAME =
-            Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-(web|parallel)\\.apk");
+            Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-(web|clone|parallel)\\.apk");
     private static final int BUILD_CODE = @BUILD_CODE@;
     private static final Pattern TAG = Pattern.compile("build-([1-9][0-9]{0,9})");
     static final String CHECK_HOURS_KEY = "ReleaseCheckHours";
@@ -209,8 +209,12 @@ public final class UpdateManager {
             String url = asset.optString("browser_download_url");
             if (!url.equals(base + name)) continue;
             Matcher variant = APK_NAME.matcher(name);
-            if (variant.matches() && variant.group(1).equals(parallel ? "parallel" : "web")) {
-                apkUrl = url;
+            if (variant.matches()) {
+                String kind = variant.group(1);
+                if (parallel && ("clone".equals(kind) || (apkUrl == null && "parallel".equals(kind)))
+                        || !parallel && "web".equals(kind)) {
+                    apkUrl = url;
+                }
             } else if (name.equals("changelog.json")) {
                 changelogUrl = url;
             }

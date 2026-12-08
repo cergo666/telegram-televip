@@ -12,9 +12,25 @@ parallel_apk=$(jq -er '.apks["org.telegram.messenger.tvp"]' build/build-info.jso
 if [[ "${OVERWRITE_CURRENT:-}" == true ]]; then
     [[ "$(gh release view --json tagName --jq .tagName)" == "$tag" ]]
     gh release download "$tag" -p build-info.json -O - | jq -S . > build/published-info.json
-    jq -S . build/build-info.json | cmp build/published-info.json -
+    legacy_clone_apk="${parallel_apk%-clone.apk}-parallel.apk"
+    published_clone_apk=$(jq -er '.apks["org.telegram.messenger.tvp"]' build/published-info.json)
+    [[ "$published_clone_apk" == "$parallel_apk" || "$published_clone_apk" == "$legacy_clone_apk" ]]
+    jq -S --arg clone "$parallel_apk" '.apks["org.telegram.messenger.tvp"] = $clone' \
+        build/published-info.json | cmp - <(jq -S . build/build-info.json)
     gh release upload "$tag" --clobber "build/$web_apk" "build/$parallel_apk" \
         build/SHA256SUMS build/televip-source.tar.gz
+    if [[ "$published_clone_apk" != "$parallel_apk" ]]; then
+        gh release upload "$tag" --clobber build/build-info.json
+    fi
+
+    gh release view "$tag" --json body,assets > build/published-release.json
+    if jq -e --arg legacy "$legacy_clone_apk" 'any(.assets[]; .name == $legacy)' \
+        build/published-release.json >/dev/null; then
+        jq -j --arg legacy "$legacy_clone_apk" --arg clone "$parallel_apk" \
+            '.body | split($legacy) | join($clone)' build/published-release.json > build/release-notes.md
+        gh release edit "$tag" --notes-file build/release-notes.md
+        gh release delete-asset "$tag" "$legacy_clone_apk" --yes
+    fi
     exit 0
 fi
 notes=$(mktemp)

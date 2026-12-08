@@ -138,6 +138,8 @@ def main():
     if overwrite:
         if telegram_changed:
             raise RuntimeError("Telegram in the published APK does not match the release metadata")
+        previous["apks"][PARALLEL_PACKAGE] = (
+            f"Telegram-{telegram_version}-TeleVip-{module_tag.removeprefix('v')}-clone.apk")
         (directory / "build-info.json").write_text(json.dumps(previous, indent=2) + "\n")
         print(f"Overwriting build-{previous['version_code']} with the same Telegram and TeleVip versions.")
         write_output(True)
@@ -168,7 +170,7 @@ def main():
         "module_tested_web_version": supported,
         "apks": {
             TELEGRAM_PACKAGE: f"{filename}-web.apk",
-            PARALLEL_PACKAGE: f"{filename}-parallel.apk",
+            PARALLEL_PACKAGE: f"{filename}-clone.apk",
         },
         "version_code": version_code,
     }
