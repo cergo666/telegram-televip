@@ -9,6 +9,10 @@ on:
         description: Publish a manual update of this repository’s APK changes
         type: boolean
         default: false
+      overwrite_current:
+        description: Replace the APKs in the latest release and preserve its changelog
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,11 +36,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REBUILD_CLIENT: ${{ inputs.rebuild_client }}
+          OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
         run: |
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager 'build-tools;36.0.0'
           python3 scripts/check.py
       - name: Prepare release changelog
-        if: steps.check.outputs.needed == 'true'
+        if: steps.check.outputs.needed == 'true' && !inputs.overwrite_current
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,6 +59,8 @@ jobs:
           java-version: '17'
       - name: Build patched TeleVip module
         if: steps.check.outputs.needed == 'true'
+        env:
+          OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
         run: |
           test -d "$ANDROID_HOME/platforms/android-36" || sdkmanager 'platforms;android-36'
           bash scripts/build-module.sh
@@ -115,4 +122,5 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
         run: bash scripts/publish.sh

@@ -8,6 +8,15 @@ commit=$(jq -er .module_commit build/build-info.json)
 tag="build-$code"
 web_apk=$(jq -er '.apks["org.telegram.messenger.web"]' build/build-info.json)
 parallel_apk=$(jq -er '.apks["org.telegram.messenger.tvp"]' build/build-info.json)
+
+if [[ "${OVERWRITE_CURRENT:-}" == true ]]; then
+    [[ "$(gh release view --json tagName --jq .tagName)" == "$tag" ]]
+    gh release download "$tag" -p build-info.json -O - | jq -S . > build/published-info.json
+    jq -S . build/build-info.json | cmp build/published-info.json -
+    gh release upload "$tag" --clobber "build/$web_apk" "build/$parallel_apk" \
+        build/SHA256SUMS build/televip-source.tar.gz
+    exit 0
+fi
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 

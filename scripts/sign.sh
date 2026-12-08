@@ -37,13 +37,17 @@ patch() {
     test "$fingerprint" = "$(cat scripts/signing-cert.sha256)"
     badging=$("$tools/aapt" dump badging "$output")
     [[ "$badging" == "package: name='$package' versionCode='$version_code'"* ]]
+    local label=Telegram
+    if [[ "$package" == "$parallel_package" ]]; then label=TeleVip; fi
+    grep -Fxq "application-label:'$label'" <<< "$badging"
+    printf 'Verified launcher label %s for %s\n' "$label" "$package"
     python3 scripts/verify-embedded.py "$output" "$input"
 }
 
-patch build/Telegram.apk "$web_apk" "$web_package"
+patch build/Telegram.apk "$web_apk" "$web_package" --name 'Telegram'
 python3 scripts/clone.py build/Telegram.apk "$work/parallel-unsigned.apk"
 "$tools/zipalign" -f -P 16 4 "$work/parallel-unsigned.apk" "$work/Parallel.apk"
-patch "$work/Parallel.apk" "$parallel_apk" "$parallel_package" --name 'Telegram TeleVip'
+patch "$work/Parallel.apk" "$parallel_apk" "$parallel_package" --name 'TeleVip'
 unset APK_KEYSTORE_PASSWORD
 
 (cd build && sha256sum "$web_apk" "$parallel_apk" > SHA256SUMS)

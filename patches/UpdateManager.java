@@ -2,9 +2,9 @@ package com.magiii.televipnext.updater;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -60,12 +60,14 @@ public final class UpdateManager {
             Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-(web|parallel)\\.apk");
     private static final int BUILD_CODE = @BUILD_CODE@;
     private static final Pattern TAG = Pattern.compile("build-([1-9][0-9]{0,9})");
-    private static final long CHECK_INTERVAL = TimeUnit.HOURS.toMillis(1);
+    static final String CHECK_HOURS_KEY = "ReleaseCheckHours";
+    private static final String LAST_CHECK_KEY = "lastCheckTime";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ArrayList<WeakReference<Listener>> LISTENERS = new ArrayList<>();
     private static State state = State.IDLE;
     private static ReleaseInfo latest;
-    private static long nextCheck;
+    private static WeakReference<Activity> foreground = new WeakReference<>(null);
+    private static final Runnable AUTO_CHECK = UpdateManager::scheduleAutoCheck;
     private static String notifiedTag;
     private static boolean manualCheck;
 
@@ -87,15 +89,61 @@ public final class UpdateManager {
         LISTENERS.removeIf(reference -> reference.get() == null || reference.get() == listener);
     }
 
+    public static String projectPage() {
+        return "https://github.com/" + PROJECT;
+    }
+
     public static void onTelegramResumed(Activity activity) {
-        if (!ConfigPreferences.contains(Keys.AutoUpdateCheck)
-                || ConfigPreferences.getBoolean(Keys.AutoUpdateCheck)) {
-            check(activity, false);
+        foreground = new WeakReference<>(activity);
+        scheduleAutoCheck();
+    }
+
+    public static void onTelegramPaused(Activity activity) {
+        if (foreground.get() == activity) {
+            foreground.clear();
+            MAIN.removeCallbacks(AUTO_CHECK);
         }
     }
 
     public static void onTeleVipOpened(Activity activity) {
-        onTelegramResumed(activity);
+        if (foreground.get() == activity) scheduleAutoCheck();
+    }
+
+    static int checkIntervalHours() {
+        if (ConfigPreferences.contains(Keys.AutoUpdateCheck)
+                && !ConfigPreferences.getBoolean(Keys.AutoUpdateCheck)) return 0;
+        int hours = ConfigPreferences.getInt(CHECK_HOURS_KEY);
+        switch (hours) {
+            case 3: case 6: case 12: case 24: return hours;
+            default: return 1;
+        }
+    }
+
+    static void setCheckIntervalHours(int hours) {
+        if (hours > 0) ConfigPreferences.putInt(CHECK_HOURS_KEY, hours);
+        ConfigPreferences.putBoolean(Keys.AutoUpdateCheck, hours > 0);
+        scheduleAutoCheck();
+    }
+
+    private static SharedPreferences history(Context context) {
+        return context.getSharedPreferences("TeleVipReleaseChecks", Context.MODE_PRIVATE);
+    }
+
+    private static void scheduleAutoCheck() {
+        MAIN.removeCallbacks(AUTO_CHECK);
+        Activity activity = foreground.get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() ||
+                state == State.CHECKING) return;
+
+        int interval = checkIntervalHours();
+        if (interval == 0) return;
+        long elapsed = System.currentTimeMillis() - history(activity).getLong(LAST_CHECK_KEY, 0);
+        long remaining = TimeUnit.HOURS.toMillis(interval) - elapsed;
+        if (elapsed < 0 || remaining <= 0) {
+            check(activity, false);
+        } else {
+            MAIN.postDelayed(AUTO_CHECK, remaining);
+        }
     }
 
     public static void onCheckRowClicked(Context context) {
@@ -119,15 +167,9 @@ public final class UpdateManager {
             manualCheck |= manual;
             return;
         }
-        long now = SystemClock.elapsedRealtime();
-        if (!manual && now < nextCheck) return;
-        if (manual && state == State.READY_TO_INSTALL && now < nextCheck) {
-            UpdateDialog.show(activity, latest);
-            return;
-        }
-
         manualCheck = manual;
-        nextCheck = now + CHECK_INTERVAL;
+        MAIN.removeCallbacks(AUTO_CHECK);
+        history(activity).edit().putLong(LAST_CHECK_KEY, System.currentTimeMillis()).apply();
         setState(State.CHECKING, null);
         Log.i("TeleVipBuild", "Checking GitHub Releases for build " + BUILD_CODE);
         String packageName = activity.getPackageName();
@@ -220,8 +262,8 @@ public final class UpdateManager {
     private static void finish(WeakReference<Activity> screen, ReleaseInfo release, boolean error) {
         boolean manual = manualCheck;
         manualCheck = false;
-        if (error) nextCheck = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(5);
         setState(error ? State.ERROR : release == null ? State.UP_TO_DATE : State.READY_TO_INSTALL, release);
+        scheduleAutoCheck();
         Activity activity = screen.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         if (release != null && (manual || !release.tag.equals(notifiedTag))) {

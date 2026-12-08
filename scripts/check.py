@@ -7,6 +7,9 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from wrapped_apk import original_chunks
 
 TELEGRAM_URL = "https://telegram.org/dl/android/apk"
 TELEGRAM_PACKAGE = "org.telegram.messenger.web"
@@ -77,27 +80,43 @@ def main():
     repo = os.environ.get("GITHUB_REPOSITORY", "cergo666/telegram-televip")
     previous = published_build(repo)
     client_changed = os.environ.get("REBUILD_CLIENT") == "true"
+    overwrite = os.environ.get("OVERWRITE_CURRENT") == "true"
+    if overwrite:
+        if client_changed or not previous or TELEGRAM_PACKAGE not in previous.get("apks", {}):
+            raise RuntimeError("Overwrite requires the current published build and is exclusive with rebuild_client")
+        module_tag = previous["module_tag"]
+    else:
+        module_tag = latest(MODULE_REPO)["tag_name"]
     first_parallel = bool(previous and PARALLEL_PACKAGE not in previous.get("apks", {}))
-    module = latest(MODULE_REPO)
-    module_tag = module["tag_name"]
     if not re.fullmatch(r"v?[0-9]+(?:\.[0-9]+)+", module_tag):
         raise RuntimeError(f"Unexpected TeleVip tag: {module_tag!r}")
 
     curl = ("curl", "--silent", "--show-error", "--fail", "--location",
             "--retry", "3", "--max-time", "180", "--write-out", "%header{etag}")
     try:
-        etag = run(*curl, "--head", "--output", os.devnull, TELEGRAM_URL)
+        etag = previous["telegram_etag"] if overwrite else run(
+            *curl, "--head", "--output", os.devnull, TELEGRAM_URL)
     except subprocess.CalledProcessError:
         print("Telegram HEAD failed. Checking the APK directly.")
         etag = ""
-    if (previous and not first_parallel and not client_changed and etag and etag == previous["telegram_etag"]
+    if (previous and not overwrite and not first_parallel and not client_changed and etag and etag == previous["telegram_etag"]
             and module_tag == previous["module_tag"]):
         print(f"Unchanged CDN ETag and TeleVip {module_tag}.")
         write_output(False)
         return
 
     apk = directory / "Telegram.apk"
-    etag = run(*curl, "--output", str(apk), TELEGRAM_URL)
+    if overwrite:
+        with TemporaryDirectory() as work:
+            wrapper = Path(work) / "published.apk"
+            run("gh", "release", "download", f"build-{previous['version_code']}",
+                "--repo", repo, "--pattern", previous["apks"][TELEGRAM_PACKAGE],
+                "--output", str(wrapper))
+            with apk.open("wb") as stream:
+                for chunk in original_chunks(wrapper):
+                    stream.write(chunk)
+    else:
+        etag = run(*curl, "--output", str(apk), TELEGRAM_URL)
     tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
     certificates = run(str(tools / "apksigner"), "verify", "--print-certs", str(apk))
     signers = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: (\w+)$",
@@ -116,6 +135,13 @@ def main():
     telegram_changed = previous is None or (telegram_version, telegram_code) != (
         previous["telegram_version"], previous["telegram_code"])
     module_changed = previous is None or module_tag != previous["module_tag"]
+    if overwrite:
+        if telegram_changed:
+            raise RuntimeError("Telegram in the published APK does not match the release metadata")
+        (directory / "build-info.json").write_text(json.dumps(previous, indent=2) + "\n")
+        print(f"Overwriting build-{previous['version_code']} with the same Telegram and TeleVip versions.")
+        write_output(True)
+        return
     if not (telegram_changed or module_changed or first_parallel or client_changed):
         print("Telegram manifest and TeleVip release are unchanged.")
         write_output(False)

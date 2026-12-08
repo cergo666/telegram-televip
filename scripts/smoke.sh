@@ -35,3 +35,13 @@ adb uninstall "$web"
 web_apk=$(jq -er --arg package "$web" '.apks[$package]' build/build-info.json)
 adb install "build/$web_apk"
 launch "$web"
+
+# A fresh process in the same interval should keep the last-check timestamp.
+adb logcat -c
+adb shell am start -W -n "$web/org.telegram.ui.LaunchActivity"
+sleep 4
+logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
+[[ "$logs" == *'Telegram updater hook installed'* ]]
+[[ "$logs" != *'Checking GitHub Releases for build'* ]]
+adb shell pidof "$web" >/dev/null
+printf 'Verified that restarting Telegram did not repeat the update check.\n'

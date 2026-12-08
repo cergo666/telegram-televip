@@ -53,3 +53,36 @@ updater.write_text(replacement.replace("@BUILD_CODE@", str(info["version_code"])
                    .replace("@MODULE_TAG@", info["module_tag"]))
 
 (java / "updater/UpdateDialog.java").write_text(Path("patches/UpdateDialog.java").read_text())
+
+settings = java / "settings/ui/CreditsSheet.java"
+replace(settings, "import com.magiii.televipnext.Configs.ConfigPreferences;\n", "")
+replace(settings, "import com.magiii.televipnext.updater.UpdateManager;",
+        "import com.magiii.televipnext.updater.UpdateManager;\n"
+        "import com.magiii.televipnext.updater.UpdateSettings;")
+replace(settings, """        // Row 2: Auto-Check & Download Updates
+        card.addView(createDivider(activity, p));
+        boolean autoEnabled = !ConfigPreferences.contains(Keys.AutoUpdateCheck)
+                || ConfigPreferences.getBoolean(Keys.AutoUpdateCheck);
+        card.addView(createSwitchRow(
+                activity, p, Keys.AutoUpdateCheck, Keys.AutoUpdateCheck + "Desc",
+                autoEnabled, next -> ConfigPreferences.putBoolean(Keys.AutoUpdateCheck, next)));""",
+        """        card.addView(createDivider(activity, p));
+        card.addView(UpdateSettings.intervalRow(activity, p));
+        card.addView(createDivider(activity, p));
+        card.addView(UpdateSettings.repositoryRow(activity, p,
+                () -> openUrl(activity, UpdateManager.projectPage(), null)));""")
+
+hooks = java / "HookEntry.java"
+replace(hooks, '        HMethod.hookMethod(Activity.class, "onResume", new BaseMethodHook() {',
+        """        HMethod.hookMethod(Activity.class, "onPause", new BaseMethodHook() {
+            @Override
+            protected void beforeMethod(MethodHookParam param) {
+                if (param.thisObject instanceof Activity) {
+                    UpdateManager.onTelegramPaused((Activity) param.thisObject);
+                }
+            }
+        });
+
+        HMethod.hookMethod(Activity.class, "onResume", new BaseMethodHook() {""")
+
+(java / "updater/UpdateSettings.java").write_text(Path("patches/UpdateSettings.java").read_text())
