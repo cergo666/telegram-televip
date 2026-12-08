@@ -1,0 +1,207 @@
+package com.magiii.televipnext.updater;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.widget.Toast;
+
+import com.magiii.televipnext.Configs.ConfigPreferences;
+import com.magiii.televipnext.language.Keys;
+import com.magiii.televipnext.language.Translator;
+import com.magiii.televipnext.utils.Utils;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.ref.WeakReference;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.net.ssl.HttpsURLConnection;
+
+public final class UpdateManager {
+    public enum State {
+        IDLE, CHECKING, READY_TO_INSTALL, UP_TO_DATE, ERROR,
+        DOWNLOADING, INSTALLED_NEEDS_RESTART
+    }
+
+    public static final class ReleaseInfo {
+        public final String tag;
+
+        private ReleaseInfo(String tag) {
+            this.tag = tag;
+        }
+    }
+
+    public interface Listener {
+        void onUpdateStateChanged(State state, ReleaseInfo release);
+    }
+
+    private static final String PROJECT = "cergo666/telegram-televip";
+    private static final String DOWNLOAD = "https://github.com/" + PROJECT + "/releases/download/";
+    private static final int BUILD_CODE = @BUILD_CODE@;
+    private static final Pattern TAG = Pattern.compile("build-([1-9][0-9]{0,9})");
+    private static final long CHECK_INTERVAL = TimeUnit.HOURS.toMillis(1);
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final ArrayList<WeakReference<Listener>> LISTENERS = new ArrayList<>();
+    private static State state = State.IDLE;
+    private static ReleaseInfo latest;
+    private static long nextCheck;
+    private static String notifiedTag;
+    private static boolean manualCheck;
+
+    private UpdateManager() {}
+
+    public static State getState() { return state; }
+    public static ReleaseInfo getLatestRelease() { return latest; }
+
+    public static String getCurrentVersionTag() {
+        return "@TELEGRAM_VERSION@ + TeleVip @MODULE_TAG@";
+    }
+
+    public static void addListener(Listener listener) {
+        removeListener(listener);
+        LISTENERS.add(new WeakReference<>(listener));
+    }
+
+    public static void removeListener(Listener listener) {
+        LISTENERS.removeIf(reference -> reference.get() == null || reference.get() == listener);
+    }
+
+    public static void onTelegramResumed(Activity activity) {
+        if (!ConfigPreferences.contains(Keys.AutoUpdateCheck)
+                || ConfigPreferences.getBoolean(Keys.AutoUpdateCheck)) {
+            check(activity, false);
+        }
+    }
+
+    public static void onTeleVipOpened(Activity activity) {
+        onTelegramResumed(activity);
+    }
+
+    public static void onCheckRowClicked(Context context) {
+        Activity activity = context instanceof Activity ? (Activity) context : Utils.getCurrentActivity();
+        check(activity, true);
+    }
+
+    private static void setState(State value, ReleaseInfo release) {
+        state = value;
+        latest = release;
+        LISTENERS.removeIf(reference -> reference.get() == null);
+        for (WeakReference<Listener> reference : new ArrayList<>(LISTENERS)) {
+            Listener listener = reference.get();
+            if (listener != null) listener.onUpdateStateChanged(value, release);
+        }
+    }
+
+    private static void check(Activity activity, boolean manual) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (state == State.CHECKING) {
+            manualCheck |= manual;
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (!manual && now < nextCheck) return;
+        if (manual && state == State.READY_TO_INSTALL && now < nextCheck) {
+            showUpdate(activity, latest);
+            return;
+        }
+
+        manualCheck = manual;
+        nextCheck = now + CHECK_INTERVAL;
+        setState(State.CHECKING, null);
+        Log.i("TeleVipBuild", "Checking GitHub Releases for build " + BUILD_CODE);
+        WeakReference<Activity> screen = new WeakReference<>(activity);
+        new Thread(() -> {
+            try {
+                ReleaseInfo release = fetchRelease();
+                Log.i("TeleVipBuild", release == null ? "Build is current" : "Found " + release.tag);
+                MAIN.post(() -> finish(screen, release, false));
+            } catch (Exception failure) {
+                Log.w("TeleVipBuild", "Release check failed", failure);
+                MAIN.post(() -> finish(screen, null, true));
+            }
+        }, "TeleVip release check").start();
+    }
+
+    private static ReleaseInfo fetchRelease() throws Exception {
+        URL endpoint = new URL("https://api.github.com/repos/" + PROJECT + "/releases/latest");
+        HttpsURLConnection connection = (HttpsURLConnection) endpoint.openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(10_000);
+        connection.setRequestProperty("Accept", "application/vnd.github+json");
+        try {
+            if (connection.getResponseCode() != 200) throw new IOException("GitHub API response "
+                    + connection.getResponseCode());
+            try (InputStream input = connection.getInputStream();
+                 ByteArrayOutputStream contents = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    contents.write(buffer, 0, count);
+                    if (contents.size() > 262_144) throw new IOException("Release JSON is too large");
+                }
+                JSONObject release = new JSONObject(new String(contents.toByteArray(), StandardCharsets.UTF_8));
+                String tag = release.getString("tag_name");
+                Matcher matcher = TAG.matcher(tag);
+                if (!matcher.matches()) throw new IOException("Unexpected release tag");
+                if (Long.parseLong(matcher.group(1)) <= BUILD_CODE) return null;
+                String expected = DOWNLOAD + tag + "/telegram-televip.apk";
+                for (int i = 0; i < release.getJSONArray("assets").length(); i++) {
+                    if (expected.equals(release.getJSONArray("assets").getJSONObject(i)
+                            .optString("browser_download_url"))) return new ReleaseInfo(tag);
+                }
+                throw new IOException("Release APK missing");
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static void finish(WeakReference<Activity> screen, ReleaseInfo release, boolean error) {
+        boolean manual = manualCheck;
+        manualCheck = false;
+        if (error) nextCheck = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(5);
+        setState(error ? State.ERROR : release == null ? State.UP_TO_DATE : State.READY_TO_INSTALL, release);
+        Activity activity = screen.get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (release != null && (manual || !release.tag.equals(notifiedTag))) {
+            notifiedTag = release.tag;
+            showUpdate(activity, release);
+        } else if (manual && release == null) {
+            Toast.makeText(activity, Translator.get(error ? Keys.UpdateCheckFailed : Keys.UpdateUpToDate),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static void showUpdate(Activity activity, ReleaseInfo release) {
+        boolean russian = "ru".equals(Locale.getDefault().getLanguage());
+        new AlertDialog.Builder(activity)
+                .setTitle(russian ? "Доступно обновление Telegram с TeleVip" : "Telegram with TeleVip update")
+                .setMessage(release.tag)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(russian ? "Скачать APK" : "Download APK", (dialog, button) -> {
+                    Uri apk = Uri.parse(DOWNLOAD + release.tag + "/telegram-televip.apk");
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW, apk));
+                    } catch (android.content.ActivityNotFoundException ignored) {
+                        Toast.makeText(activity, apk.toString(), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .show();
+    }
+}
