@@ -45,7 +45,16 @@ final class UpdateDialog {
     }
 
     private void show() {
-        ScrollView scroll = new ScrollView(activity);
+        ScrollView scroll = new ScrollView(activity) {
+            @Override
+            protected void onMeasure(int widthSpec, int heightSpec) {
+                int limit = Math.round(getResources().getDisplayMetrics().heightPixels * 0.60f);
+                int parentLimit = View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED
+                        ? limit : View.MeasureSpec.getSize(heightSpec);
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(
+                        Math.min(limit, parentLimit), View.MeasureSpec.AT_MOST));
+            }
+        };
         scroll.setFillViewport(false);
         LinearLayout content = column();
         content.setPadding(dp(20), dp(12), dp(20), dp(8));
@@ -57,13 +66,11 @@ final class UpdateDialog {
         AlertDialog dialog = new AlertDialog.Builder(activity, theme)
                 .setTitle(russian ? "Доступно обновление" : "Update available")
                 .setView(scroll)
-                .setNeutralButton("GitHub", (window, button) -> open(UpdateManager.releasePage(release.tag)))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(russian ? "Скачать APK" : "Download APK",
                         (window, button) -> open(release.apkUrl))
                 .show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accentBlue);
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(palette.accentBlue);
     }
 
     private void fill(LinearLayout content) {
@@ -79,8 +86,8 @@ final class UpdateDialog {
 
         JSONArray sections = notes == null ? null : notes.optJSONArray("sections");
         if (sections == null || sections.length() == 0) {
-            content.addView(text(russian ? "Заметки к релизу доступны на GitHub."
-                    : "See GitHub for release details.", 14, palette.textSecondary, false, 12));
+            content.addView(githubLink(russian ? "Заметки к релизу на GitHub"
+                    : "Release details on GitHub"));
             return;
         }
 
@@ -92,7 +99,11 @@ final class UpdateDialog {
             russianNotes = !russianNotes;
             fill(content);
         });
-        content.addView(language);
+        LinearLayout links = new LinearLayout(activity);
+        links.addView(language, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        links.addView(githubLink("GitHub"));
+        content.addView(links);
         for (int i = 0; i < sections.length(); i++) {
             JSONObject section = sections.optJSONObject(i);
             if (section != null) content.addView(sectionView(section));
@@ -136,6 +147,14 @@ final class UpdateDialog {
             }
         }
         return card;
+    }
+
+    private TextView githubLink(String label) {
+        TextView link = text(label, 14, palette.accentBlue, true, 12);
+        link.setMinHeight(dp(48));
+        link.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        link.setOnClickListener(view -> open(UpdateManager.releasePage(release.tag)));
+        return link;
     }
 
     private String localized(JSONObject text) {
