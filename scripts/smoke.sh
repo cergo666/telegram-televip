@@ -23,7 +23,9 @@ wait_for_startup() {
     for attempt in {1..30}; do
         logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
         foreground=$(adb shell dumpsys activity activities | grep -E 'topResumedActivity=|mResumedActivity:' || true)
-        if [[ "$logs" == *'Telegram updater hook installed'* && "$foreground" == *"$package/"* ]] &&
+        if [[ "$logs" == *'Telegram updater hook installed'* &&
+            "$logs" == *'Registered Telegram API identity configured'* &&
+            "$logs" == *'Telegram sign-in hook installed'* && "$foreground" == *"$package/"* ]] &&
             [[ "$require_check" == false || "$logs" == *'Checking GitHub Releases for build'* ]]; then
             sleep 2
             main_process_is_healthy "$package"

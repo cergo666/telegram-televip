@@ -12,6 +12,8 @@
 
 ## Сборка
 
+Для входа нужен [собственный Telegram API ID приложения](https://core.telegram.org/api/obtaining_api_id). Настройте в GitHub Actions секреты `TELEGRAM_API_ID` и `TELEGRAM_API_HASH`. Эти параметры используются обоими APK, поэтому их можно извлечь из APK. В CI они не входят в опубликованный архив исходников. При смене параметров запустите `rebuild_client`.
+
 **Почасовая проверка** задана в [`.github/workflows/build.yml`](https://github.com/cergo666/telegram-televip/blob/main/.github/workflows/build.yml#L4) через `schedule` и cron `50 * * * *`. В [Actions](https://github.com/cergo666/telegram-televip/actions/workflows/build.yml?query=event%3Aschedule) такие запуски называются **Hourly release check**. GitHub может запустить cron с задержкой. Проверка скачивает APK Telegram, если CDN изменил `ETag`, заголовка нет или появился новый стабильный релиз TeleVip. Решение о сборке использует `versionName` и `versionCode` Telegram из манифеста APK и тег TeleVip из API GitHub. Базой для сравнения служит `build-info.json` последнего опубликованного релиза.
 
 Перед сборкой workflow сверяет версию Telegram Web с максимальной проверенной версией из исходников выбранного релиза TeleVip. Если Telegram новее, workflow ждёт подходящий релиз модуля. Первый выпуск клона приложения содержит комплект из двух APK. По расписанию новые сборки выходят только при изменении Telegram или TeleVip. Ручные режимы доступны в Actions. Параметр `rebuild_client` выпускает изменения проекта, а `verify_current` запускает сборку и тесты текущей версии без публикации.

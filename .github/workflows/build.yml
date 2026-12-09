@@ -64,6 +64,8 @@ jobs:
         if: steps.check.outputs.needed == 'true'
         env:
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current || inputs.verify_current }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           test -d "$ANDROID_HOME/platforms/android-36" || sdkmanager 'platforms;android-36'
           bash scripts/build-module.sh

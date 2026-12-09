@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ! "${TELEGRAM_API_ID:-}" =~ ^[1-9][0-9]{0,9}$ ]] ||
+   (( TELEGRAM_API_ID > 2147483647 )) ||
+   [[ ! "${TELEGRAM_API_HASH:-}" =~ ^[a-fA-F0-9]{32}$ ]]; then
+    echo "Configure TELEGRAM_API_ID and TELEGRAM_API_HASH before building." >&2
+    exit 1
+fi
+
 tag=$(jq -er .module_tag build/build-info.json)
 [[ "$tag" =~ ^v?[0-9]+(\.[0-9]+)+$ ]]
 source=$(mktemp -d)
@@ -16,7 +23,7 @@ fi
 python3 scripts/patch-source.py "$source"
 
 # Include the exact module source, with the local patch applied.
-git -C "$source" add --all app/src/main
+git -C "$source" add --all app/src/main app/build.gradle
 git -C "$source" ls-files -z | tar -C "$source" --null -T - -czf "$PWD/build/televip-source.tar.gz"
 (cd "$source" && bash ./gradlew :app:assembleRelease --no-daemon)
 cp "$source/app/build/outputs/apk/release/app-release-unsigned.apk" build/TeleVip.apk

@@ -277,8 +277,8 @@ def main():
             "component": "build",
             "version": "",
             "groups": [{"title": {}, "items": [
-                {"ru": "Вариант с отдельным пакетом называется «Клон приложения».",
-                 "en": "The variant with its own package is labelled “App clone”."},
+                {"ru": "Исправлена отправка запроса на получение кода входа в Telegram.",
+                 "en": "Fixed the request for a Telegram sign-in code."},
             ]}],
         })
     changelog = {

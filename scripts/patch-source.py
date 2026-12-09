@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the updater patch to the selected TeleVip source tree."""
+"""Apply the bundled-client patches to the selected TeleVip source tree."""
 
 import json
 import re
@@ -45,6 +45,13 @@ source_version = re.search(r'^\s*versionName "([^"]+)"', gradle.read_text(), re.
 if not source_version or source_version[1] != info["module_tag"].removeprefix("v"):
     raise SystemExit("TeleVip source version does not match the release tag")
 replace(gradle, "    compileSdk 36\n", '    compileSdk 36\n    buildToolsVersion "36.0.0"\n')
+replace(gradle, '        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"',
+        """        buildConfigField "int", "TELEGRAM_API_ID", System.getenv("TELEGRAM_API_ID") ?: "0"
+        buildConfigField "String", "TELEGRAM_API_HASH",
+                groovy.json.JsonOutput.toJson(System.getenv("TELEGRAM_API_HASH") ?: "")
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+""".rstrip())
 
 updater = java / "updater/UpdateManager.java"
 replacement = Path("patches/UpdateManager.java").read_text()
@@ -73,6 +80,10 @@ replace(settings, """        // Row 2: Auto-Check & Download Updates
                 () -> openUrl(activity, UpdateManager.projectPage(), null)));""")
 
 hooks = java / "HookEntry.java"
+(java / "TelegramClientIdentity.java").write_text(Path("patches/TelegramClientIdentity.java").read_text())
+replace(hooks, "        Utils.sourceDir = appInfo != null ? appInfo.sourceDir : null;",
+        "        Utils.sourceDir = appInfo != null ? appInfo.sourceDir : null;\n"
+        "        TelegramClientIdentity.install(classLoader);")
 hooks.write_text(re.sub(r"(?m)^[ \t]+UpdateManager\.init\((?:app|act)\);\n", "",
                         hooks.read_text()))
 
