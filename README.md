@@ -1,6 +1,6 @@
 # Telegram Web + TeleVip Next
 
-[![Последний релиз](https://badgen.net/github/release/cergo666/telegram-televip)](https://github.com/cergo666/telegram-televip/releases/latest)
+[![Последний релиз](https://shields.io/github/v/release/cergo666/telegram-televip?label=release)](https://github.com/cergo666/telegram-televip/releases/latest)
 [![Сборка](https://github.com/cergo666/telegram-televip/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/cergo666/telegram-televip/actions/workflows/build.yml)
 [![Звёзды](https://badgen.net/github/stars/cergo666/telegram-televip)](https://github.com/cergo666/telegram-televip)
 [![Лицензия](https://badgen.net/github/license/cergo666/telegram-televip)](LICENSE)
@@ -62,6 +62,8 @@
 ## История звёзд
 
 ![Число звёзд репозитория по датам](.github/assets/star-history.svg)
+
+График обновляется ежедневно по данным GitHub. [Запуски обновления графика](https://github.com/cergo666/telegram-televip/actions/workflows/star-history.yml)
 
 ## Исходные проекты
 
