@@ -49,14 +49,8 @@ jobs:
         if: steps.check.outputs.needed == 'true' && !inputs.overwrite_current && !inputs.verify_current
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          python=python3
-          venv="$RUNNER_TEMP/changelog-venv"
-          if python3 -m venv "$venv" && "$venv/bin/pip" install --only-binary=:all: \
-              ctranslate2==4.6.3 sentencepiece==0.2.1; then
-            python="$venv/bin/python"
-          fi
-          "$python" scripts/changelog.py
+          CHANGELOG_OPENAI_API_KEY: ${{ secrets.CHANGELOG_OPENAI_API_KEY }}
+        run: python3 scripts/changelog.py
       - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520 # v5.4.0
         if: steps.check.outputs.needed == 'true'
         with:

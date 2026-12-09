@@ -29,5 +29,29 @@
     "credits: update README features and add CarlosR7, 小囡囡, imshiratama, and riolove1 to credits": "Обновлено описание возможностей и добавлены авторы в благодарности.",
     "ui: extract LocalDialogCatalog and shared UiChatPickerPage": "Каталог диалогов и общая страница выбора чата вынесены в отдельные компоненты.",
     "obfuscate: prune dead fallback branches and gate fork scans": "Удалены неиспользуемые запасные ветки. Уточнены условия сканирования форков."
+  },
+  "televip:v1.5.2": {
+    "updater: add release changelog translation in update dialog": "В диалог обновления добавлен перевод списка изменений релиза.",
+    "settings: make native feature overlap mutually exclusive by default and coexist in Experimental": "Если такая же функция уже есть в клиенте, по умолчанию можно использовать только одну из двух. В экспериментальном режиме можно включить обе.",
+    "clients: add Forkgram Beta and Forkgram Classic support": "Добавлена поддержка Forkgram Beta и Forkgram Classic.",
+    "messages: add Auto-Reveal Spoilers for text, media, and notifications": "Добавлено автоматическое раскрытие спойлеров в тексте, медиа и уведомлениях.",
+    "hooks: unify ChatMessageCell pipeline and add data-level hide pruning": "Объединена обработка сообщений в ChatMessageCell. Скрываемые элементы теперь исключаются уже на уровне данных.",
+    "ci: send full Telegram changelogs with HTML-safe message chunking": "CI отправляет полные списки изменений Telegram, разбивая длинные сообщения на части без повреждения HTML-разметки.",
+    "forward: resolve original forwarded sender and guard hidden-account attribution links": "Исправлено определение исходного автора пересланного сообщения и обработка ссылок на автора со скрытым аккаунтом.",
+    "forward: harden restricted copy-forward media readiness, upload paths, and R8 reflection": "При копировании и пересылке защищённых сообщений улучшена проверка готовности медиафайлов, обработка путей загрузки и работа рефлексии после обфускации R8.",
+    "content-saving: bypass FLAG_SECURE and fix obfuscated noforwards mappings": "При сохранении контента обходится ограничение FLAG_SECURE. Исправлен поиск полей noforwards после обфускации.",
+    "ghost: preserve local read watermarks across multi-device dialog syncs": "Режим «Призрак» сохраняет локальные отметки о прочтении при синхронизации чатов между устройствами.",
+    "stories: isolate story posting from LocalPremium to prevent server rejections": "Публикация историй больше не зависит от LocalPremium, что предотвращает отклонение публикаций сервером.",
+    "connections: resolve byte-narrowed FileUploadOperation.uploadConnectionsCount on R8": "Исправлен поиск счётчика подключений FileUploadOperation.uploadConnectionsCount, когда R8 меняет тип поля на byte.",
+    "stories: unlock Save to gallery for non-public stories and non-Premium accounts": "Сохранение в галерею доступно для непубличных историй и аккаунтов без Premium.",
+    "updater: harden installer flow, detect real APK replacements, and surface DEV build badges": "Повышена надёжность установки обновлений. Исправлено определение фактической замены APK. Добавлено отображение значка DEV для сборок разработки.",
+    "ui: sync LiquidGlass on init and refresh on LaunchActivity and fragment resume": "LiquidGlass синхронизируется при инициализации и обновляется при возврате к LaunchActivity или фрагменту.",
+    "media: resolve R8 ChatMessageCell video overlay fields for file-size badge placement": "Исправлен поиск полей видеооверлея в ChatMessageCell после обфускации R8, чтобы правильно размещать значок размера файла.",
+    "ghost: block readMentions, readReactions, readPollVotes, and readSavedHistory in HideSeen": "В HideSeen блокируются запросы readMentions, readReactions, readPollVotes и readSavedHistory.",
+    "logging: serialize FileLog writer teardown on logQueue and guard live native_init hooking": "Остановка записи FileLog выполняется последовательно через logQueue. Добавлена защита при установке хука native_init в работающем процессе.",
+    "media: clear MessageMedia.ttl_seconds and hook isSecretMedia/openMedia reliably": "Сбрасывается MessageMedia.ttl_seconds. Улучшена надёжность хуков isSecretMedia и openMedia.",
+    "pins: resolve Telegraph pin limit fields and 1-arg applyAppConfig": "Исправлен поиск полей лимита закреплений в Telegraph и одноаргументного метода applyAppConfig.",
+    "assets: embed JSON assets into module DEX and lazy-load languages": "Ресурсы JSON встроены в DEX модуля. Переводы загружаются по мере необходимости.",
+    "i18n: update Japanese (ja) localization (#5)": "Обновлён японский перевод интерфейса (ja, #5)."
   }
 }
