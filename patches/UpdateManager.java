@@ -2,9 +2,12 @@ package com.magiii.televipnext.updater;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -18,6 +21,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.File;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.net.URL;
@@ -38,12 +42,18 @@ public final class UpdateManager {
     public static final class ReleaseInfo {
         public final String tag;
 
+        final long buildCode;
         final String apkUrl;
+        final long apkSize;
+        final String apkDigest;
         final JSONObject changelog;
 
-        private ReleaseInfo(String tag, String apkUrl, JSONObject changelog) {
+        private ReleaseInfo(String tag, long buildCode, JSONObject asset, JSONObject changelog) {
             this.tag = tag;
-            this.apkUrl = apkUrl;
+            this.buildCode = buildCode;
+            this.apkUrl = asset.optString("browser_download_url");
+            this.apkSize = asset.optLong("size");
+            this.apkDigest = asset.optString("digest").substring("sha256:".length());
             this.changelog = changelog;
         }
     }
@@ -57,7 +67,7 @@ public final class UpdateManager {
     static final String WEB_PACKAGE = "org.telegram.messenger.web";
     static final String PARALLEL_PACKAGE = "org.telegram.messenger.tvp";
     private static final Pattern APK_NAME =
-            Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-(web|clone|parallel)\\.apk");
+            Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-(?:build-([0-9]+)-)?(web|clone|parallel)\\.apk");
     private static final int BUILD_CODE = @BUILD_CODE@;
     private static final Pattern TAG = Pattern.compile("build-([1-9][0-9]{0,9})");
     static final String CHECK_HOURS_KEY = "ReleaseCheckHours";
@@ -70,6 +80,10 @@ public final class UpdateManager {
     private static final Runnable AUTO_CHECK = UpdateManager::scheduleAutoCheck;
     private static String notifiedTag;
     private static boolean manualCheck;
+    private static File downloaded;
+    private static String downloadedDigest;
+    private static int percent;
+    private static WeakReference<Activity> installPermissionScreen = new WeakReference<>(null);
 
     private UpdateManager() {}
 
@@ -77,7 +91,7 @@ public final class UpdateManager {
     public static ReleaseInfo getLatestRelease() { return latest; }
 
     public static String getCurrentVersionTag() {
-        return "@TELEGRAM_VERSION@ + TeleVip @MODULE_TAG@";
+        return "@TELEGRAM_VERSION@ + TeleVip @MODULE_TAG@ · @BUILD_CODE@";
     }
 
     public static void addListener(Listener listener) {
@@ -133,7 +147,7 @@ public final class UpdateManager {
         MAIN.removeCallbacks(AUTO_CHECK);
         Activity activity = foreground.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed() ||
-                state == State.CHECKING) return;
+                state == State.CHECKING || state == State.DOWNLOADING) return;
 
         int interval = checkIntervalHours();
         if (interval == 0) return;
@@ -154,15 +168,23 @@ public final class UpdateManager {
     private static void setState(State value, ReleaseInfo release) {
         state = value;
         latest = release;
+        notifyListeners();
+    }
+
+    private static void notifyListeners() {
         LISTENERS.removeIf(reference -> reference.get() == null);
         for (WeakReference<Listener> reference : new ArrayList<>(LISTENERS)) {
             Listener listener = reference.get();
-            if (listener != null) listener.onUpdateStateChanged(value, release);
+            if (listener != null) listener.onUpdateStateChanged(state, latest);
         }
     }
 
     private static void check(Activity activity, boolean manual) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (state == State.DOWNLOADING || (manual && latest != null && isDownloaded(latest))) {
+            if (manual) UpdateDialog.show(activity, latest);
+            return;
+        }
         if (state == State.CHECKING) {
             manualCheck |= manual;
             return;
@@ -193,14 +215,15 @@ public final class UpdateManager {
         String tag = release.getString("tag_name");
         Matcher matcher = TAG.matcher(tag);
         if (!matcher.matches()) throw new IOException("Unexpected release tag");
-        if (Long.parseLong(matcher.group(1)) <= BUILD_CODE) return null;
+        long code = Long.parseLong(matcher.group(1));
+        if (code <= BUILD_CODE) return null;
 
         boolean parallel = PARALLEL_PACKAGE.equals(packageName);
         if (!parallel && !WEB_PACKAGE.equals(packageName)) {
             throw new IOException("Unknown package for update: " + packageName);
         }
         String base = DOWNLOAD + tag + "/";
-        String apkUrl = null;
+        JSONObject apk = null;
         String changelogUrl = null;
         JSONArray assets = release.getJSONArray("assets");
         for (int i = 0; i < assets.length(); i++) {
@@ -209,17 +232,21 @@ public final class UpdateManager {
             String url = asset.optString("browser_download_url");
             if (!url.equals(base + name)) continue;
             Matcher variant = APK_NAME.matcher(name);
-            if (variant.matches()) {
-                String kind = variant.group(1);
-                if (parallel && ("clone".equals(kind) || (apkUrl == null && "parallel".equals(kind)))
+            if (variant.matches() && (variant.group(1) == null
+                    || variant.group(1).equals(Long.toString(code)))) {
+                String kind = variant.group(2);
+                long size = asset.optLong("size");
+                if (size <= 0 || size > UpdateInstaller.MAX_SIZE
+                        || !asset.optString("digest").matches("sha256:[a-f0-9]{64}")) continue;
+                if (parallel && ("clone".equals(kind) || (apk == null && "parallel".equals(kind)))
                         || !parallel && "web".equals(kind)) {
-                    apkUrl = url;
+                    apk = asset;
                 }
             } else if (name.equals("changelog.json")) {
                 changelogUrl = url;
             }
         }
-        if (apkUrl == null) throw new IOException("APK missing for " + packageName);
+        if (apk == null) throw new IOException("APK missing for " + packageName);
 
         JSONObject changelog = null;
         if (changelogUrl != null) {
@@ -230,7 +257,7 @@ public final class UpdateManager {
                 Log.w("TeleVipBuild", "Changelog unavailable for " + tag, failure);
             }
         }
-        return new ReleaseInfo(tag, apkUrl, changelog);
+        return new ReleaseInfo(tag, code, apk, changelog);
     }
 
     private static JSONObject readJson(String address, boolean followRedirects) throws Exception {
@@ -261,6 +288,76 @@ public final class UpdateManager {
 
     static String releasePage(String tag) {
         return "https://github.com/" + PROJECT + "/releases/tag/" + tag;
+    }
+
+    static int downloadPercent() { return percent; }
+
+    static boolean isDownloaded(ReleaseInfo release) {
+        return downloaded != null && downloaded.isFile()
+                && release.apkDigest.equals(downloadedDigest)
+                && downloaded.getName().equals(release.tag + ".apk");
+    }
+
+    static void downloadOrInstall(Activity activity, ReleaseInfo release) {
+        if (state == State.DOWNLOADING || latest == null || !latest.tag.equals(release.tag)
+                || !latest.apkDigest.equals(release.apkDigest)) return;
+        if (isDownloaded(release)) {
+            requestInstall(activity);
+            return;
+        }
+
+        percent = 0;
+        MAIN.removeCallbacks(AUTO_CHECK);
+        setState(State.DOWNLOADING, release);
+        Context context = activity.getApplicationContext();
+        WeakReference<Activity> screen = new WeakReference<>(activity);
+        new Thread(() -> {
+            try {
+                File apk = UpdateInstaller.download(context, release, progress -> MAIN.post(() -> {
+                    percent = progress;
+                    notifyListeners();
+                }));
+                MAIN.post(() -> {
+                    downloaded = apk;
+                    downloadedDigest = release.apkDigest;
+                    setState(State.READY_TO_INSTALL, release);
+                    Activity current = screen.get();
+                    if (current != null && foreground.get() != null
+                            && !current.isFinishing() && !current.isDestroyed()) requestInstall(current);
+                    scheduleAutoCheck();
+                });
+            } catch (Exception failure) {
+                Log.w("TeleVipBuild", "APK download failed", failure);
+                MAIN.post(() -> {
+                    setState(State.READY_TO_INSTALL, release);
+                    UpdateSettings.toast(context, "Не удалось скачать обновление", "Could not download update");
+                    scheduleAutoCheck();
+                });
+            }
+        }, "TeleVip APK download").start();
+    }
+
+    private static void requestInstall(Activity activity) {
+        try {
+            if (!activity.getPackageManager().canRequestPackageInstalls()) {
+                installPermissionScreen = new WeakReference<>(activity);
+                activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + activity.getPackageName())));
+                return;
+            }
+            UpdateInstaller.install(activity, downloaded);
+        } catch (RuntimeException failure) {
+            installPermissionScreen.clear();
+            Log.w("TeleVipBuild", "Could not open Android installer", failure);
+            UpdateSettings.toast(activity, "Не удалось открыть установщик", "Could not open the installer");
+        }
+    }
+
+    public static void onActivityResumed(Activity activity) {
+        if (installPermissionScreen.get() != activity) return;
+        installPermissionScreen.clear();
+        if (latest != null && isDownloaded(latest)
+                && activity.getPackageManager().canRequestPackageInstalls()) requestInstall(activity);
     }
 
     private static void finish(WeakReference<Activity> screen, ReleaseInfo release, boolean error) {

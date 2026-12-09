@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -13,6 +14,7 @@ import android.text.style.BulletSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -28,6 +30,12 @@ final class UpdateDialog {
     private final UpdateManager.ReleaseInfo release;
     private final UiDesign.Palette palette;
     private final boolean russian;
+    private final UpdateManager.Listener listener = (state, latest) -> updateControls();
+    private AlertDialog dialog;
+    private LinearLayout progressPanel;
+    private ProgressBar progress;
+    private TextView progressLabel;
+    private static UpdateDialog active;
 
     private UpdateDialog(Activity activity, UpdateManager.ReleaseInfo release) {
         this.activity = activity;
@@ -37,7 +45,12 @@ final class UpdateDialog {
     }
 
     static void show(Activity activity, UpdateManager.ReleaseInfo release) {
-        new UpdateDialog(activity, release).show();
+        if (active != null && active.dialog.isShowing() && active.activity == activity
+                && active.release.tag.equals(release.tag)
+                && active.release.apkDigest.equals(release.apkDigest)) return;
+        if (active != null) active.dialog.dismiss();
+        active = new UpdateDialog(activity, release);
+        active.show();
     }
 
     private void show() {
@@ -59,20 +72,62 @@ final class UpdateDialog {
 
         int theme = palette.light ? android.R.style.Theme_Material_Light_Dialog_Alert
                 : android.R.style.Theme_Material_Dialog_Alert;
-        AlertDialog dialog = new AlertDialog.Builder(activity, theme)
+        LinearLayout body = column();
+        body.addView(scroll);
+        progressPanel = column();
+        progressPanel.setPadding(dp(20), dp(6), dp(20), dp(8));
+        progressLabel = text("", 14, palette.textSecondary, false, 4);
+        progressPanel.addView(progressLabel);
+        progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setProgressTintList(ColorStateList.valueOf(palette.accentBlue));
+        progressPanel.addView(progress, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(8)));
+        body.addView(progressPanel);
+
+        dialog = new AlertDialog.Builder(activity, theme)
                 .setTitle(russian ? "Доступно обновление" : "Update available")
-                .setView(scroll)
-                .setNegativeButton(russian ? "Отмена" : "Cancel", null)
-                .setPositiveButton(russian ? "Скачать APK" : "Download APK",
-                        (window, button) -> open(release.apkUrl))
+                .setView(body)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(russian ? "Скачать и установить" : "Download and install", null)
                 .show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accentBlue);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> UpdateManager.downloadOrInstall(activity, release));
+        dialog.setOnDismissListener(window -> {
+            UpdateManager.removeListener(listener);
+            if (active == this) active = null;
+        });
+        UpdateManager.addListener(listener);
+        updateControls();
+    }
+
+    private void updateControls() {
+        UpdateManager.ReleaseInfo latest = UpdateManager.getLatestRelease();
+        boolean current = latest != null && latest.tag.equals(release.tag)
+                && latest.apkDigest.equals(release.apkDigest);
+        boolean downloading = current && UpdateManager.getState() == UpdateManager.State.DOWNLOADING;
+        boolean downloaded = current && UpdateManager.isDownloaded(release);
+        progressPanel.setVisibility(downloading || downloaded ? View.VISIBLE : View.GONE);
+        progress.setProgress(downloaded ? 100 : UpdateManager.downloadPercent());
+        if (downloading) {
+            progressLabel.setText((russian ? "Загрузка обновления" : "Downloading update")
+                    + " · " + UpdateManager.downloadPercent() + "%");
+        } else if (downloaded) {
+            progressLabel.setText(russian ? "Файл проверен и готов к установке" : "File verified and ready to install");
+        }
+        TextView positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        positive.setEnabled(current && !downloading);
+        positive.setText(downloaded ? (russian ? "Установить" : "Install")
+                : (russian ? "Скачать и установить" : "Download and install"));
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(downloading
+                ? (russian ? "Скрыть" : "Hide") : activity.getText(android.R.string.cancel));
     }
 
     private void fill(LinearLayout content) {
         JSONObject notes = release.changelog;
         String version = notes == null ? release.tag : String.format(
-                "Telegram %s  ·  TeleVip %s", notes.optString("telegram_version"), notes.optString("module_tag"));
+                "Telegram %s  ·  TeleVip %s  ·  %s", notes.optString("telegram_version"),
+                notes.optString("module_tag"), release.tag);
         content.addView(text(version, 16, palette.textPrimary, true, 8));
         if (UpdateManager.PARALLEL_PACKAGE.equals(activity.getPackageName())) {
             content.addView(text(russian ? "Клон приложения" : "App clone",

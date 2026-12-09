@@ -2,6 +2,7 @@
 
 [![Последний релиз](https://shields.io/github/v/release/cergo666/telegram-televip?label=release)](https://github.com/cergo666/telegram-televip/releases/latest)
 [![Сборка](https://github.com/cergo666/telegram-televip/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/cergo666/telegram-televip/actions/workflows/build.yml)
+[![Загрузки](https://shields.io/github/downloads/cergo666/telegram-televip/total)](https://github.com/cergo666/telegram-televip/releases)
 [![Звёзды](https://badgen.net/github/stars/cergo666/telegram-televip)](https://github.com/cergo666/telegram-televip)
 [![Лицензия](https://badgen.net/github/license/cergo666/telegram-televip)](LICENSE)
 
@@ -15,7 +16,7 @@
 
 ## Установка
 
-Выберите APK по суффиксу. В имени файла указаны версии Telegram и TeleVip.
+Выберите APK по суффиксу. В имени файла указаны версии Telegram и TeleVip, затем номер сборки `build-N`.
 
 - **Telegram** (`-web.apk`) использует пакет `org.telegram.messenger.web`. При первом переходе с официального Telegram Web Android потребует удалить установленное приложение из-за смены подписи. При удалении теряются локальные данные, включая секретные чаты.
 - **TeleVip, клон приложения** (`-clone.apk`) использует пакет `org.telegram.messenger.tvp` и устанавливается рядом с официальным Telegram.
@@ -24,7 +25,7 @@
 
 ## Обновления и уведомления
 
-- **Обновления APK.** Клиент проверяет GitHub Releases и выбирает файл для своего пакета. По умолчанию проверка идёт раз в час, пока приложение открыто. В **TeleVip → О модуле** можно запустить её вручную, выбрать интервал 3, 6, 12 или 24 часа либо отключить автопроверку. Там же доступна ссылка на репозиторий сборки.
+- **Обновления APK.** Клиент проверяет GitHub Releases и выбирает файл для своего пакета. По умолчанию проверка идёт раз в час, пока приложение открыто. В **TeleVip → О модуле** можно запустить её вручную, выбрать интервал 3, 6, 12 или 24 часа либо отключить автопроверку. После нажатия «Скачать и установить» приложение показывает прогресс загрузки, проверяет APK и открывает системный установщик Android. При первой установке Android может запросить разрешение на установку из этого приложения. Ссылка на репозиторий сборки есть в разделах «Инструменты» и «О модуле».
 - **Список изменений.** В релизе сначала идут русские заметки, затем английские и ссылки на APK. В приложении русский перевод показывается при русской системной локали. Для остальных локалей доступен английский оригинал.
 - **Уведомления.** При наличии Google Play Services приложение запрашивает токен Firebase Cloud Messaging автоматически. На Android 13 и новее нужно разрешить уведомления приложению. [Как Telegram регистрирует push](https://core.telegram.org/api/push-updates)
 
@@ -61,9 +62,7 @@
 
 ## История звёзд
 
-![Число звёзд репозитория по датам](.github/assets/star-history.svg)
-
-График обновляется ежедневно по данным GitHub. [Запуски обновления графика](https://github.com/cergo666/telegram-televip/actions/workflows/star-history.yml)
+[![История звёзд репозитория](https://gitshine.com/stars/cergo666/telegram-televip)](https://gitshine.com/cards?repo=cergo666/telegram-televip)
 
 ## Исходные проекты
 

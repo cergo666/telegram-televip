@@ -16,8 +16,8 @@ web_package=org.telegram.messenger.web
 parallel_package=org.telegram.messenger.tvp
 web_apk=$(jq -er --arg package "$web_package" '.apks[$package]' build/build-info.json)
 parallel_apk=$(jq -er --arg package "$parallel_package" '.apks[$package]' build/build-info.json)
-[[ "$web_apk" =~ ^Telegram-[0-9.]+-TeleVip-[0-9.]+-web\.apk$ ]]
-[[ "$parallel_apk" =~ ^Telegram-[0-9.]+-TeleVip-[0-9.]+-clone\.apk$ ]]
+[[ "$web_apk" =~ ^Telegram-[0-9.]+-TeleVip-[0-9.]+(-build-$version_code)?-web\.apk$ ]]
+[[ "$parallel_apk" =~ ^Telegram-[0-9.]+-TeleVip-[0-9.]+(-build-$version_code)?-clone\.apk$ ]]
 
 patch() {
     local input=$1 filename=$2 package=$3

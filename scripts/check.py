@@ -156,8 +156,8 @@ def main():
         write_output(False)
         return
 
-    filename = f"Telegram-{telegram_version}-TeleVip-{module_tag.removeprefix('v')}"
     version_code = max(telegram_code, previous["version_code"] if previous else 0) + 1
+    filename = f"Telegram-{telegram_version}-TeleVip-{module_tag.removeprefix('v')}-build-{version_code}"
     data = {
         "telegram_version": telegram_version,
         "telegram_code": telegram_code,

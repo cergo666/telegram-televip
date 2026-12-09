@@ -59,7 +59,8 @@ updater.write_text(replacement.replace("@BUILD_CODE@", str(info["version_code"])
                    .replace("@TELEGRAM_VERSION@", info["telegram_version"])
                    .replace("@MODULE_TAG@", info["module_tag"]))
 
-(java / "updater/UpdateDialog.java").write_text(Path("patches/UpdateDialog.java").read_text())
+for name in ("UpdateDialog.java", "UpdateInstaller.java", "UpdateSettings.java"):
+    (java / "updater" / name).write_text((Path("patches") / name).read_text())
 
 settings = java / "settings/ui/CreditsSheet.java"
 replace(settings, "import com.magiii.televipnext.Configs.ConfigPreferences;\n", "")
@@ -74,10 +75,56 @@ replace(settings, """        // Row 2: Auto-Check & Download Updates
                 activity, p, Keys.AutoUpdateCheck, Keys.AutoUpdateCheck + "Desc",
                 autoEnabled, next -> ConfigPreferences.putBoolean(Keys.AutoUpdateCheck, next)));""",
         """        card.addView(createDivider(activity, p));
-        card.addView(UpdateSettings.intervalRow(activity, p));
-        card.addView(createDivider(activity, p));
-        card.addView(UpdateSettings.repositoryRow(activity, p,
-                () -> openUrl(activity, UpdateManager.projectPage(), null)));""")
+        card.addView(UpdateSettings.intervalRow(activity, p));""")
+replace(settings, "        card.addView(checkRow);",
+        "        checkRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);\n"
+        "        UpdateSettings.addCheckIcon(checkRow, p, rtl);\n"
+        "        card.addView(checkRow);")
+replace(settings, "                }\n\n                populateContributorsEntrySlot(\n",
+        """                }
+
+                LinearLayout repositoryCard = new LinearLayout(activity);
+                repositoryCard.setOrientation(LinearLayout.VERTICAL);
+                repositoryCard.setBackground(UiDesign.createCardDrawable(p, dp(activity, p.cardRadiusDp)));
+                repositoryCard.setClipToOutline(true);
+                repositoryCard.addView(createSectionHeaderRow(activity, p, mediumTf,
+                        UpdateSettings.repositorySectionTitle(), p.accentBlue, UiDesign.ICON_CODE));
+                repositoryCard.addView(createDivider(activity, p));
+                repositoryCard.addView(UpdateSettings.repositoryRow(activity, p));
+                LinearLayout.LayoutParams repositoryLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                repositoryLp.topMargin = dp(activity, 12);
+                content.addView(repositoryCard, repositoryLp);
+
+                populateContributorsEntrySlot(
+""")
+
+tools_settings = java / "settings/ui/SettingsActivity.java"
+replace(tools_settings, "import com.magiii.televipnext.updater.UpdateManager;",
+        "import com.magiii.televipnext.updater.UpdateManager;\n"
+        "import com.magiii.televipnext.updater.UpdateSettings;")
+replace(tools_settings,
+        "            card.addView(buildTextItemContainer(actions.get(i), p, i == 0));",
+        """            ConfigItem action = actions.get(i);
+            card.addView(buildTextItemContainer(action, p, i == 0));
+            if (Keys.DeveloperChannel.equals(action.getKey())) {
+                card.addView(createHairlineDivider(p));
+                card.addView(UpdateSettings.repositoryRow(context, p));
+            }""")
+
+ui = java / "settings/ui/UiDesign.java"
+replace(ui, "    public static final int ICON_BACKUP = 19;",
+        "    public static final int ICON_BACKUP = 19;\n"
+        "    public static final int ICON_CLOCK = 20;")
+replace(ui, "                        case ICON_UPDATE: {",
+        """                        case ICON_CLOCK: {
+                            stroke.setStrokeWidth(2.0f);
+                            c.drawCircle(12f, 12f, 8f, stroke);
+                            c.drawLine(12f, 7f, 12f, 12f, stroke);
+                            c.drawLine(12f, 12f, 16f, 14f, stroke);
+                            break;
+                        }
+                        case ICON_UPDATE: {""")
 
 hooks = java / "HookEntry.java"
 (java / "TelegramClientIdentity.java").write_text(Path("patches/TelegramClientIdentity.java").read_text())
@@ -115,4 +162,7 @@ replace(hooks, '        HMethod.hookMethod(Activity.class, "onResume", new BaseM
 
         HMethod.hookMethod(Activity.class, "onResume", new BaseMethodHook() {""")
 
-(java / "updater/UpdateSettings.java").write_text(Path("patches/UpdateSettings.java").read_text())
+replace(hooks, "                Activity act = (Activity) param.thisObject;\n                Class<?> launchCls",
+        "                Activity act = (Activity) param.thisObject;\n"
+        "                UpdateManager.onActivityResumed(act);\n"
+        "                Class<?> launchCls")

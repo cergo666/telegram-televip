@@ -277,8 +277,12 @@ def main():
             "component": "build",
             "version": "",
             "groups": [{"title": {}, "items": [
-                {"ru": "Исправлена отправка запроса на получение кода входа в Telegram.",
-                 "en": "Fixed the request for a Telegram sign-in code."},
+                {"ru": "Обновление скачивается в приложении с индикатором прогресса. После проверки APK открывается системный установщик.",
+                 "en": "Updates download inside the app with a progress bar. The Android installer opens after APK verification."},
+                {"ru": "Добавлены иконки в настройках обновления и ссылки на репозиторий сборки в разделах «Инструменты» и «О модуле».",
+                 "en": "Added icons to update settings and build repository links in Tools and About."},
+                {"ru": "В имени APK теперь указан номер сборки.",
+                 "en": "APK filenames now include the build number."},
             ]}],
         })
     changelog = {
