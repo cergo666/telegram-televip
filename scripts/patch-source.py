@@ -73,6 +73,25 @@ replace(settings, """        // Row 2: Auto-Check & Download Updates
                 () -> openUrl(activity, UpdateManager.projectPage(), null)));""")
 
 hooks = java / "HookEntry.java"
+hooks.write_text(re.sub(r"(?m)^[ \t]+UpdateManager\.init\((?:app|act)\);\n", "",
+                        hooks.read_text()))
+
+# A bundled module is updated by replacing the host APK.
+receiver = java / "updater/ModuleReplacedReceiver.java"
+if receiver.exists():
+    replace(project / "app/src/main/AndroidManifest.xml", """        <receiver
+            android:name=".updater.ModuleReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+""", "")
+    receiver.unlink()
+    replace(java / "updater/ModuleSnapshot.java",
+            "emitted by {@link ModuleReplacedReceiver}", "emitted by the module replacement receiver")
+
 replace(hooks, '        HMethod.hookMethod(Activity.class, "onResume", new BaseMethodHook() {',
         """        HMethod.hookMethod(Activity.class, "onPause", new BaseMethodHook() {
             @Override

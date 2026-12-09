@@ -16,7 +16,7 @@ fi
 python3 scripts/patch-source.py "$source"
 
 # Include the exact module source, with the local patch applied.
-git -C "$source" add app/src/main/java/com/magiii/televipnext/updater/{UpdateDialog,UpdateSettings}.java
+git -C "$source" add --all app/src/main
 git -C "$source" ls-files -z | tar -C "$source" --null -T - -czf "$PWD/build/televip-source.tar.gz"
 (cd "$source" && bash ./gradlew :app:assembleRelease --no-daemon)
 cp "$source/app/build/outputs/apk/release/app-release-unsigned.apk" build/TeleVip.apk
