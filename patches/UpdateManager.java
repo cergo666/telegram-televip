@@ -16,7 +16,6 @@ import com.magiii.televipnext.language.Keys;
 import com.magiii.televipnext.language.Translator;
 import com.magiii.televipnext.utils.Utils;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -48,12 +47,13 @@ public final class UpdateManager {
         final String apkDigest;
         final JSONObject changelog;
 
-        private ReleaseInfo(String tag, long buildCode, JSONObject asset, JSONObject changelog) {
+        private ReleaseInfo(String tag, long buildCode, String apkUrl, long apkSize,
+                            String apkDigest, JSONObject changelog) {
             this.tag = tag;
             this.buildCode = buildCode;
-            this.apkUrl = asset.optString("browser_download_url");
-            this.apkSize = asset.optLong("size");
-            this.apkDigest = asset.optString("digest").substring("sha256:".length());
+            this.apkUrl = apkUrl;
+            this.apkSize = apkSize;
+            this.apkDigest = apkDigest;
             this.changelog = changelog;
         }
     }
@@ -63,11 +63,11 @@ public final class UpdateManager {
     }
 
     private static final String PROJECT = "cergo666/telegram-televip";
-    private static final String DOWNLOAD = "https://github.com/" + PROJECT + "/releases/download/";
+    private static final String RELEASES = "https://github.com/" + PROJECT + "/releases/";
     static final String WEB_PACKAGE = "org.telegram.messenger.web";
     static final String PARALLEL_PACKAGE = "org.telegram.messenger.tvp";
     private static final Pattern APK_NAME =
-            Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-(?:build-([0-9]+)-)?(web|clone|parallel)\\.apk");
+            Pattern.compile("Telegram-[0-9.]+-TeleVip-[0-9.]+-build-([0-9]+)-(web|clone)\\.apk");
     private static final int BUILD_CODE = @BUILD_CODE@;
     private static final Pattern TAG = Pattern.compile("build-([1-9][0-9]{0,9})");
     static final String CHECK_HOURS_KEY = "ReleaseCheckHours";
@@ -209,67 +209,53 @@ public final class UpdateManager {
     }
 
     private static ReleaseInfo fetchRelease(String packageName) throws Exception {
-        JSONObject release = readJson(
-                "https://api.github.com/repos/" + PROJECT + "/releases/latest", false);
-        if (release == null) return null;
-        String tag = release.getString("tag_name");
+        JSONObject manifest = readJson(RELEASES + "latest/download/update-manifest.json");
+        String tag = manifest.getString("tag");
         Matcher matcher = TAG.matcher(tag);
         if (!matcher.matches()) throw new IOException("Unexpected release tag");
         long code = Long.parseLong(matcher.group(1));
         if (code <= BUILD_CODE) return null;
 
-        boolean parallel = PARALLEL_PACKAGE.equals(packageName);
-        if (!parallel && !WEB_PACKAGE.equals(packageName)) {
+        String kind;
+        if (PARALLEL_PACKAGE.equals(packageName)) {
+            kind = "clone";
+        } else if (WEB_PACKAGE.equals(packageName)) {
+            kind = "web";
+        } else {
             throw new IOException("Unknown package for update: " + packageName);
         }
-        String base = DOWNLOAD + tag + "/";
-        JSONObject apk = null;
-        String changelogUrl = null;
-        JSONArray assets = release.getJSONArray("assets");
-        for (int i = 0; i < assets.length(); i++) {
-            JSONObject asset = assets.getJSONObject(i);
-            String name = asset.optString("name");
-            String url = asset.optString("browser_download_url");
-            if (!url.equals(base + name)) continue;
-            Matcher variant = APK_NAME.matcher(name);
-            if (variant.matches() && (variant.group(1) == null
-                    || variant.group(1).equals(Long.toString(code)))) {
-                String kind = variant.group(2);
-                long size = asset.optLong("size");
-                if (size <= 0 || size > UpdateInstaller.MAX_SIZE
-                        || !asset.optString("digest").matches("sha256:[a-f0-9]{64}")) continue;
-                if (parallel && ("clone".equals(kind) || (apk == null && "parallel".equals(kind)))
-                        || !parallel && "web".equals(kind)) {
-                    apk = asset;
-                }
-            } else if (name.equals("changelog.json")) {
-                changelogUrl = url;
-            }
-        }
-        if (apk == null) throw new IOException("APK missing for " + packageName);
 
-        JSONObject changelog = null;
-        if (changelogUrl != null) {
-            try {
-                JSONObject candidate = readJson(changelogUrl, true);
-                if (candidate != null && tag.equals(candidate.optString("tag"))) changelog = candidate;
-            } catch (Exception failure) {
-                Log.w("TeleVipBuild", "Changelog unavailable for " + tag, failure);
-            }
+        JSONObject apk = manifest.getJSONObject("apks").getJSONObject(packageName);
+        String name = apk.getString("name");
+        Matcher variant = APK_NAME.matcher(name);
+        long size = apk.getLong("size");
+        String digest = apk.getString("sha256");
+        if (!variant.matches() || !Long.toString(code).equals(variant.group(1))
+                || !kind.equals(variant.group(2)) || size <= 0 || size > UpdateInstaller.MAX_SIZE
+                || !digest.matches("[a-f0-9]{64}")) {
+            throw new IOException("Invalid update metadata for " + packageName);
         }
-        return new ReleaseInfo(tag, code, apk, changelog);
+
+        String base = RELEASES + "download/" + tag + "/";
+        JSONObject changelog = null;
+        try {
+            JSONObject candidate = readJson(base + "changelog.json");
+            if (tag.equals(candidate.optString("tag"))) changelog = candidate;
+        } catch (Exception failure) {
+            Log.w("TeleVipBuild", "Changelog unavailable for " + tag, failure);
+        }
+        return new ReleaseInfo(tag, code, base + name, size, digest, changelog);
     }
 
-    private static JSONObject readJson(String address, boolean followRedirects) throws Exception {
+    private static JSONObject readJson(String address) throws Exception {
         URL endpoint = new URL(address);
         HttpsURLConnection connection = (HttpsURLConnection) endpoint.openConnection();
-        connection.setInstanceFollowRedirects(followRedirects);
+        connection.setInstanceFollowRedirects(true);
         connection.setConnectTimeout(10_000);
         connection.setReadTimeout(10_000);
         connection.setRequestProperty("Accept", "application/json");
         try {
             int status = connection.getResponseCode();
-            if (status == 404) return null;
             if (status != 200) throw new IOException("GitHub response " + status);
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream contents = new ByteArrayOutputStream()) {
@@ -287,7 +273,7 @@ public final class UpdateManager {
     }
 
     static String releasePage(String tag) {
-        return "https://github.com/" + PROJECT + "/releases/tag/" + tag;
+        return RELEASES + "tag/" + tag;
     }
 
     static int downloadPercent() { return percent; }

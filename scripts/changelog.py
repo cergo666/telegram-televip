@@ -266,25 +266,19 @@ def main():
     args = parser.parse_args()
     directory = Path("build")
     info = json.loads((directory / "build-info.json").read_text())
+    tag = f"build-{info['version_code']}"
+    build_notes = Path("changelogs") / f"{tag}.json"
     sections = []
-    if args.initial or info.get("first_parallel") or info["telegram_changed"]:
+    if build_notes.is_file():
+        sections.append(json.loads(build_notes.read_text()))
+    include_upstream = args.initial or info.get("first_parallel") or build_notes.is_file()
+    if include_upstream or info["telegram_changed"]:
         sections.append(telegram_section(info["telegram_version"], info["telegram_code"]))
-    if args.initial or info.get("first_parallel") or info["module_changed"]:
+    if include_upstream or info["module_changed"]:
         sections.append(module_section(info["module_tag"]))
     translate(sections)
-    if info.get("client_changed"):
-        sections.append({
-            "component": "build",
-            "version": "",
-            "groups": [{"title": {}, "items": [
-                {"ru": "Убрана метка DEV в релизных сборках.",
-                 "en": "Removed the DEV badge from release builds."},
-                {"ru": "При чистой установке TeleVip применяет преднастройки функций, фильтров сообщений и переводчика. При обновлении сохраняются текущие настройки.",
-                 "en": "New installations apply presets for TeleVip features, message filters and translation. Updates preserve existing settings."},
-            ]}],
-        })
     changelog = {
-        "tag": f"build-{info['version_code']}",
+        "tag": tag,
         "telegram_version": info["telegram_version"],
         "module_tag": info["module_tag"],
         "sections": sections,

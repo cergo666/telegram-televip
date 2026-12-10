@@ -1,0 +1,39 @@
+{
+  "component": "build",
+  "version": "",
+  "groups": [
+    {
+      "title": {},
+      "items": [
+        {
+          "ru": "Проверка обновлений использует файл из последнего релиза GitHub. Лимит запросов к GitHub API больше не влияет на её работу.",
+          "en": "Update checks read a file from the latest GitHub release and are no longer affected by GitHub API rate limits."
+        },
+        {
+          "ru": "Убрана метка DEV в релизных сборках.",
+          "en": "Removed the DEV badge from release builds."
+        },
+        {
+          "ru": "При чистой установке TeleVip применяет преднастройки функций, фильтров сообщений и переводчика. При обновлении сохраняются текущие настройки.",
+          "en": "New installations apply presets for TeleVip features, message filters and translation. Updates preserve existing settings."
+        },
+        {
+          "ru": "Обновление скачивается в приложении с индикатором прогресса. После проверки APK открывается системный установщик.",
+          "en": "Updates download inside the app with a progress bar. The Android installer opens after APK verification."
+        },
+        {
+          "ru": "Добавлены иконки в настройках обновления и ссылки на репозиторий сборки в разделах «Инструменты» и «О модуле».",
+          "en": "Added icons to update settings and build repository links in Tools and About."
+        },
+        {
+          "ru": "В имени APK теперь указан номер сборки.",
+          "en": "APK filenames now include the build number."
+        },
+        {
+          "ru": "Исправлена отправка запроса на получение кода входа в Telegram.",
+          "en": "Fixed the request for a Telegram sign-in code."
+        }
+      ]
+    }
+  ]
+}
