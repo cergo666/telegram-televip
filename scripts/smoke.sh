@@ -47,6 +47,7 @@ launch() {
     local logs
     logs=$(adb logcat -d -s TeleVipBuild:I)
     [[ "$logs" == *'First-install settings applied'* ]]
+    [[ "$logs" != *'Bundled preset includes unsupported settings'* ]]
     adb shell am force-stop "$package"
 }
 

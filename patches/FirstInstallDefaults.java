@@ -14,6 +14,8 @@ import java.util.Map;
 final class FirstInstallDefaults {
     private static final String PRESET = @FIRST_INSTALL_PRESET@;
 
+    private static final int SETTINGS_COUNT = @FIRST_INSTALL_SETTING_COUNT@;
+
     private FirstInstallDefaults() {}
 
     static void apply() {
@@ -28,6 +30,10 @@ final class FirstInstallDefaults {
             if (!preset.validFormat || preset.hasApiKeys) {
                 Log.e("TeleVipBuild", "Bundled settings preset is invalid");
                 return;
+            }
+            if (preset.flatSettings.size() != SETTINGS_COUNT
+                    || preset.messageFilters == null || preset.translator == null) {
+                Log.w("TeleVipBuild", "Bundled preset includes unsupported settings");
             }
             SettingsBackupCodec.ApplyPlan plan = SettingsBackupCodec.buildApplyPlan(preset, preferences, false);
             if (ConfigPreferences.applyBatch(plan.valuesToWrite, plan.keysToRemove)) {

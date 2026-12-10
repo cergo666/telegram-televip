@@ -1,5 +1,5 @@
 name: Build Telegram with TeleVip
-run-name: ${{ github.event_name == 'schedule' && 'Hourly release check' || inputs.verify_current && 'Android smoke test (no release)' || 'Manual build or release check' }}
+run-name: ${{ github.event_name == 'schedule' && 'Hourly release check' || (inputs.verify_current || inputs.verify_upgrade) && 'Android tests (no release)' || 'Manual build or release check' }}
 
 on:
   schedule:
@@ -16,6 +16,10 @@ on:
         default: false
       verify_current:
         description: Build the current version and test it without publishing
+        type: boolean
+        default: false
+      verify_upgrade:
+        description: Test an upgrade from the latest release to a candidate APK without publishing
         type: boolean
         default: false
 
@@ -40,7 +44,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          REBUILD_CLIENT: ${{ inputs.rebuild_client }}
+          REBUILD_CLIENT: ${{ inputs.rebuild_client || inputs.verify_upgrade }}
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current || inputs.verify_current }}
         run: |
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager 'build-tools;36.0.0'
@@ -110,6 +114,7 @@ jobs:
         run: |
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager 'build-tools;36.0.0'
           bash scripts/sign.sh
+          python3 scripts/update-manifest.py
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -164,9 +169,12 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           emulator-boot-timeout: 360
-          script: bash scripts/smoke.sh
+          script: bash scripts/smoke.sh && bash scripts/smoke-upgrade.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SAME_VERSION_TEST: ${{ inputs.overwrite_current || inputs.verify_current }}
       - name: Publish GitHub release
-        if: ${{ !inputs.verify_current }}
+        if: ${{ !inputs.verify_current && !inputs.verify_upgrade }}
         env:
           GH_TOKEN: ${{ github.token }}
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}

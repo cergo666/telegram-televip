@@ -30,10 +30,14 @@ replace(config, "        items.add(hideUpdateApp);\n", "")
 replace(config, "        ConfigPreferences.init();\n        load();",
         "        ConfigPreferences.init();\n        FirstInstallDefaults.apply();\n        load();")
 preset = json.loads(Path("presets/first-install.json").read_text())
+if (not isinstance(preset.get("settings"), dict)
+        or not preset["settings"] or preset.get("includes_api_keys") is not False):
+    raise SystemExit("Invalid first-install preset settings or API key flag")
 preset_source = Path("patches/FirstInstallDefaults.java").read_text()
 preset_literal = json.dumps(json.dumps(preset, ensure_ascii=False, separators=(",", ":")))
 (java / "Configs/FirstInstallDefaults.java").write_text(
-    preset_source.replace("@FIRST_INSTALL_PRESET@", preset_literal))
+    preset_source.replace("@FIRST_INSTALL_PRESET@", preset_literal)
+                 .replace("@FIRST_INSTALL_SETTING_COUNT@", str(len(preset["settings"]))))
 
 replace(java / "TeleVip.java", "import com.magiii.televipnext.Configs.ConfigManager;",
         "import com.magiii.televipnext.Configs.ConfigManager;\n"

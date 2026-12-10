@@ -166,6 +166,7 @@ def main():
         "telegram_changed": telegram_changed,
         "module_changed": module_changed,
         "first_parallel": first_parallel,
+        "first_release": previous is None,
         "client_changed": client_changed,
         "module_tested_web_version": supported,
         "apks": {

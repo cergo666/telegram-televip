@@ -9,20 +9,7 @@ tag="build-$code"
 web_apk=$(jq -er '.apks["org.telegram.messenger.web"]' build/build-info.json)
 parallel_apk=$(jq -er '.apks["org.telegram.messenger.tvp"]' build/build-info.json)
 
-apk_metadata() {
-    local name=$1 sha256 size
-    sha256=$(awk -v name="$name" '$2 == name { print $1 }' build/SHA256SUMS)
-    [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] || return 1
-    size=$(stat -c '%s' "build/$name")
-    jq -cn --arg name "$name" --arg sha256 "$sha256" --argjson size "$size" \
-        '{name: $name, sha256: $sha256, size: $size}'
-}
-
-web_metadata=$(apk_metadata "$web_apk")
-clone_metadata=$(apk_metadata "$parallel_apk")
-jq -n --arg tag "$tag" --argjson web "$web_metadata" --argjson clone "$clone_metadata" \
-    '{tag: $tag, apks: {"org.telegram.messenger.web": $web, "org.telegram.messenger.tvp": $clone}}' \
-    > build/update-manifest.json
+jq -e --arg tag "$tag" '.tag == $tag' build/update-manifest.json >/dev/null
 
 if [[ "${OVERWRITE_CURRENT:-}" == true ]]; then
     [[ "$(gh release view --json tagName --jq .tagName)" == "$tag" ]]
