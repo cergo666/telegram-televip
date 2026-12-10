@@ -8,6 +8,10 @@
         {
           "ru": "При чистой установке TeleVip применяет преднастройки.",
           "en": "TeleVip applies presets on a fresh install."
+        },
+        {
+          "ru": "Отключены штатные проверки обновлений Telegram и TeleVip Next. Встроенный апдейтер проверяет и устанавливает обновления сборки из GitHub Releases.",
+          "en": "Disabled the built-in update checks for Telegram and TeleVip Next. The in-app updater checks for and installs updates to this build from GitHub Releases."
         }
       ]
     }
