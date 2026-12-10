@@ -1,0 +1,31 @@
+{
+  "component": "telegram",
+  "version": "13.4.6",
+  "source": "https://t.me/TAndroidBeta/380",
+  "groups": [
+    {
+      "title": {
+        "en": "From the official Android Beta channel",
+        "ru": "Из официального канала Android Beta"
+      },
+      "items": [
+        {
+          "en": "minor news feed fixes",
+          "ru": "Исправлены мелкие ошибки в ленте новостей."
+        },
+        {
+          "en": "Korean, Bulgarian, Serbian, Croatian, Slovenian, Bosnian, Macedonian languages support in speech to text",
+          "ru": "В распознавании речи добавлена поддержка корейского, болгарского, сербского, хорватского, словенского, боснийского и македонского языков."
+        },
+        {
+          "en": "minor bug fixes: emoji suggestions tapping, pkpass preview not showing, glitches in section pages, other",
+          "ru": "Исправлены подсказки эмодзи, предпросмотр файлов .pkpass и сбои на страницах разделов."
+        },
+        {
+          "en": "crash fixes",
+          "ru": "Устранены причины аварийного завершения приложения."
+        }
+      ]
+    }
+  ]
+}

@@ -78,6 +78,11 @@ def group(english, russian, items):
 
 
 def telegram_section(version, code):
+    verified_notes = Path("changelogs") / f"telegram-{code}.json"
+    if verified_notes.is_file():
+        section = json.loads(verified_notes.read_text())
+        if section["version"] == version:
+            return section
     section = {"component": "telegram", "version": version, "source": TELEGRAM_URL, "groups": []}
     # Telegram encodes the distribution variant in the last manifest digit.
     build_numbers = {code, code // 10}
