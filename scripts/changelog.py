@@ -277,12 +277,10 @@ def main():
             "component": "build",
             "version": "",
             "groups": [{"title": {}, "items": [
-                {"ru": "Обновление скачивается в приложении с индикатором прогресса. После проверки APK открывается системный установщик.",
-                 "en": "Updates download inside the app with a progress bar. The Android installer opens after APK verification."},
-                {"ru": "Добавлены иконки в настройках обновления и ссылки на репозиторий сборки в разделах «Инструменты» и «О модуле».",
-                 "en": "Added icons to update settings and build repository links in Tools and About."},
-                {"ru": "В имени APK теперь указан номер сборки.",
-                 "en": "APK filenames now include the build number."},
+                {"ru": "Убрана метка DEV в релизных сборках.",
+                 "en": "Removed the DEV badge from release builds."},
+                {"ru": "При чистой установке TeleVip применяет преднастройки функций, фильтров сообщений и переводчика. При обновлении сохраняются текущие настройки.",
+                 "en": "New installations apply presets for TeleVip features, message filters and translation. Updates preserve existing settings."},
             ]}],
         })
     changelog = {

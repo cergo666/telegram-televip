@@ -25,7 +25,16 @@ replace(hide, "return ConfigManager.hideUpdateApp != null && ConfigManager.hideU
 replace(hide, "            HMethod.hookMethod(checkMethod, SUPPRESS_HOOK);",
         "            HMethod.hookMethod(checkMethod, SUPPRESS_HOOK);\n"
         '            android.util.Log.i("TeleVipBuild", "Telegram updater hook installed");')
-replace(java / "Configs/ConfigManager.java", "        items.add(hideUpdateApp);\n", "")
+config = java / "Configs/ConfigManager.java"
+replace(config, "        items.add(hideUpdateApp);\n", "")
+replace(config, "        ConfigPreferences.init();\n        load();",
+        "        ConfigPreferences.init();\n        FirstInstallDefaults.apply();\n        load();")
+preset = json.loads(Path("presets/first-install.json").read_text())
+preset_source = Path("patches/FirstInstallDefaults.java").read_text()
+preset_literal = json.dumps(json.dumps(preset, ensure_ascii=False, separators=(",", ":")))
+(java / "Configs/FirstInstallDefaults.java").write_text(
+    preset_source.replace("@FIRST_INSTALL_PRESET@", preset_literal))
+
 replace(java / "TeleVip.java", "import com.magiii.televipnext.Configs.ConfigManager;",
         "import com.magiii.televipnext.Configs.ConfigManager;\n"
         "import com.magiii.televipnext.features.other.HideUpdateApp;")
@@ -45,6 +54,10 @@ source_version = re.search(r'^\s*versionName "([^"]+)"', gradle.read_text(), re.
 if not source_version or source_version[1] != info["module_tag"].removeprefix("v"):
     raise SystemExit("TeleVip source version does not match the release tag")
 replace(gradle, "    compileSdk 36\n", '    compileSdk 36\n    buildToolsVersion "36.0.0"\n')
+replace(gradle, "        release {\n            if (hasReleaseSigning)",
+        '        release {\n            buildConfigField "boolean", "IS_DEV_BUILD", "false"\n'
+        '            if (hasReleaseSigning)')
+
 replace(gradle, '        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"',
         """        buildConfigField "int", "TELEGRAM_API_ID", System.getenv("TELEGRAM_API_ID") ?: "0"
         buildConfigField "String", "TELEGRAM_API_HASH",

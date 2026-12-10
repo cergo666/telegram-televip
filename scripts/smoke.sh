@@ -44,6 +44,9 @@ launch() {
     adb logcat -b all -c
     start_launcher "$package"
     wait_for_startup "$package" true
+    local logs
+    logs=$(adb logcat -d -s TeleVipBuild:I)
+    [[ "$logs" == *'First-install settings applied'* ]]
     adb shell am force-stop "$package"
 }
 
@@ -68,5 +71,6 @@ wait_for_startup "$web" false
 logs=$(adb logcat -d -s TeleVipBuild:I AndroidRuntime:E)
 [[ "$logs" == *'Telegram updater hook installed'* ]]
 [[ "$logs" != *'Checking GitHub Releases for build'* ]]
+[[ "$logs" != *'First-install settings applied'* ]]
 main_process_is_healthy "$web"
 printf 'Verified that restarting Telegram did not repeat the update check.\n'

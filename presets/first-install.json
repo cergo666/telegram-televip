@@ -1,0 +1,73 @@
+{
+  "format": "televip_settings",
+  "version": 1,
+  "includes_api_keys": false,
+  "settings": {
+    "HideStoryView": true,
+    "HidePhoneInt": 2,
+    "HideStoriesChatList": true,
+    "HideStoriesRings": true,
+    "DisableStoriesPosting": true,
+    "ShowForwardedDate": true,
+    "SaveEditsHistory": true,
+    "SecretMediaSave": true,
+    "PreventMedia": true,
+    "EnableSavingStories": true,
+    "EnableVoiceMessageSaving": true,
+    "ShowMediaFileSize": true,
+    "DownloadSpeedInt": 1,
+    "UploadSpeed": true,
+    "ProxyScraper": true,
+    "ChristmasMode": 2,
+    "DisableChannelSwipeBack": true,
+    "DisableNextChannel": true,
+    "HideProxySponsor": true,
+    "HideSponsoredAds": true,
+    "ShowUserID": true,
+    "ShowMutualContactBadge": true,
+    "ShowTimeSeconds": true,
+    "DisableNumberRounding": true,
+    "LiquidGlassInt": 2,
+    "LocalPremiumStatus": true,
+    "RemovesContentSaving": true,
+    "FixTLError": true,
+    "AutoUpdateCheck": true
+  },
+  "message_filters": {
+    "enabled": true,
+    "display_mode": 1,
+    "hide_blocked_users": true,
+    "mask_chat_list_preview": true,
+    "block_media_auto_download": true,
+    "suppress_notifications": true,
+    "filter_forward_source": true,
+    "never_filter_own_messages": true,
+    "rules": [
+      {
+        "pattern": "1xbet|betting|casino|nhà cái|cá cược|tài xỉu|nổ hũ|投注|彩金|首存|洗米|跑分|日赚|代收|吃肉项目|free usdt|claim airdrop",
+        "whitelist_pattern": "",
+        "label": "Ставки и крипто",
+        "enabled": true,
+        "case_sensitive": false,
+        "chat_scope_mask": 3,
+        "type_mask": 0
+      },
+      {
+        "pattern": "#ad|#ads|#sponsored|#promo|#广告|广告投放|广告合作|推广合作|接广告|quảng cáo|liên hệ quảng cáo|реклама|erid:",
+        "whitelist_pattern": "",
+        "label": "Теги рекламы",
+        "enabled": true,
+        "case_sensitive": false,
+        "chat_scope_mask": 3,
+        "type_mask": 0
+      }
+    ]
+  },
+  "translator": {
+    "enabled": true,
+    "provider": "google",
+    "unlock_chat_translate": true,
+    "auto_fallback": true,
+    "target_lang_override": ""
+  }
+}
