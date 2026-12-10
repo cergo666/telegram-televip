@@ -225,7 +225,7 @@ def translate(sections):
             for item in block["items"]:
                 if item["en"] in corrections:
                     item["ru"] = corrections[item["en"]]
-                else:
+                elif not item.get("ru"):
                     pending.append(item)
         # Each source item is limited to 600 characters. Keep batches under 4,500.
         for offset in range(0, len(pending), 7):
