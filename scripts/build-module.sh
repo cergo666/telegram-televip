@@ -20,8 +20,10 @@ commit=$(git -C "$source" rev-parse HEAD)
 if [[ "${OVERWRITE_CURRENT:-}" == true ]]; then
     [[ "$commit" == "$(jq -er .module_commit build/build-info.json)" ]]
 fi
+tasks=(:app:assembleRelease)
 if [[ -f "$source/embedded/bootstrap/build.gradle" ]]; then
     python3 scripts/patch-source-v2.py "$source"
+    tasks+=(:app:testDebugUnitTest)
 else
     python3 scripts/patch-source.py "$source"
 fi
@@ -29,7 +31,7 @@ fi
 # Include the exact module source, with the local patch applied.
 git -C "$source" add --all app/src/main app/build.gradle
 git -C "$source" ls-files -z | tar -C "$source" --null -T - -czf "$PWD/build/televip-source.tar.gz"
-(cd "$source" && bash ./gradlew :app:assembleRelease --no-daemon)
+(cd "$source" && bash ./gradlew "${tasks[@]}" --no-daemon)
 cp "$source/app/build/outputs/apk/release/app-release-unsigned.apk" build/TeleVip.apk
 
 jq --arg commit "$commit" '.module_commit = $commit' build/build-info.json > build/build-info.tmp

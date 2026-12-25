@@ -106,7 +106,7 @@ prefs=$2
 owner=$(stat -c '%u:%g' "$app")
 mkdir -p "${prefs%/*}"
 printf '%s\n' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>' \
-    '<map><boolean name="FixTLError" value="false" /></map>' > "$prefs"
+    '<map><boolean name="FixTLError" value="false" /><boolean name="SaveEditsHistory" value="true" /></map>' > "$prefs"
 chown "$owner" "${prefs%/*}" "$prefs"
 chmod 771 "${prefs%/*}"
 chmod 660 "$prefs"
@@ -127,6 +127,9 @@ ANDROID
         if [[ "$logs" == *'Telegram updater hook installed'* ]]; then
             [[ "$logs" != *'First-install settings applied'* ]]
             adb shell cat "$prefs" | grep -F 'name="FixTLError" value="false"'
+            if [[ $(jq -er .module_tag build/build-info.json) =~ ^v?2\. ]]; then
+                adb shell cat "$prefs" | grep -F 'name="EditHistory" value="true"'
+            fi
             return
         fi
         sleep 2

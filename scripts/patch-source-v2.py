@@ -19,6 +19,7 @@ info = json.loads(Path("build/build-info.json").read_text())
 java = root / "app/src/main/java/com/magiii/televipnext"
 
 renames = {
+    "language": "core.i18n",
     "Configs": "core.config",
     "application.ApplicationLoaderHook": "core.utils.HostApplicationContext",
     "base.BaseMethodHook": "xposed.BaseMethodHook",
@@ -26,6 +27,40 @@ renames = {
     "virtuals.ActionBar.Theme": "telegram.virtuals.actionbar.Theme",
     "utils.Utils": "core.utils.Utils",
 }
+
+
+# Older installations and the existing first-install preset use the 1.x keys.
+renamed_settings = {
+    "SaveEditsHistory": "EditHistory",
+    "SecretMediaSave": "KeepDisappearingMedia",
+    "ShowMediaFileSize": "MediaFileSize",
+    "LocalPremiumStatus": "LocalPremium",
+    "RemovesContentSaving": "UnlockContentSaving",
+}
+reworked_settings = {
+    "PreventMedia", "ChristmasMode", "DisableChannelSwipeBack",
+    "ShowMutualContactBadge", "ShowTimeSeconds",
+}
+
+
+def update_preset(preset):
+    settings = preset["settings"]
+    for old, new in renamed_settings.items():
+        if old in settings:
+            settings[new] = settings.pop(old)
+    if "UploadSpeed" in settings:
+        settings["UploadSpeedInt"] = int(settings.pop("UploadSpeed"))
+    for key in reworked_settings:
+        settings.pop(key, None)
+    return preset
+
+
+def install_settings_migration():
+    pairs = "\n".join(f'        copyBoolean(prefs, writes, "{old}", "{new}");'
+                      for old, new in renamed_settings.items())
+    template = Path("patches/LegacySettingsMigration.java").read_text()
+    (java / "core/config/LegacySettingsMigration.java").write_text(
+        template.replace("@RENAMED_SETTINGS@", pairs))
 
 
 def install_source(name, directory):
@@ -43,6 +78,7 @@ def install_source(name, directory):
         preset = json.loads(Path("presets/first-install.json").read_text())
         if not isinstance(preset.get("settings"), dict) or not preset["settings"] or preset.get("includes_api_keys") is not False:
             raise SystemExit("Invalid first-install preset settings or API key flag")
+        preset = update_preset(preset)
         text = text.replace("@FIRST_INSTALL_PRESET@", json.dumps(json.dumps(preset, ensure_ascii=False)))
         text = text.replace("@FIRST_INSTALL_SETTING_COUNT@", str(len(preset["settings"])))
     elif name == "UpdateSettings.java":
@@ -57,6 +93,7 @@ for patch in ("UpdateManager.java", "UpdateDialog.java", "UpdateInstaller.java",
     install_source(patch, "updater")
 install_source("FirstInstallDefaults.java", "core/config")
 install_source("TelegramClientIdentity.java", "")
+install_settings_migration()
 
 gradle = root / "app/build.gradle"
 source_version = re.search(r'^\s*versionName "([^"]+)"', gradle.read_text(), re.MULTILINE)
@@ -71,7 +108,8 @@ replace(gradle, '        buildConfigField "boolean", "IS_DEV_BUILD", "${isReleas
 
 config = java / "core/config/ConfigManager.java"
 replace(config, "        ConfigPreferences.init();\n        load();",
-        "        ConfigPreferences.init();\n        FirstInstallDefaults.apply();\n        load();")
+        "        ConfigPreferences.init();\n        FirstInstallDefaults.apply();\n"
+        "        LegacySettingsMigration.apply();\n        load();")
 replace(config, "        childrenHidePrompts.add(hideUpdateApp);", "")
 replace(java / "core/config/ConfigPreferences.java", 'PREFS_NAME = "TeleVipNext";', 'PREFS_NAME = "TeleVip";')
 
@@ -176,6 +214,32 @@ clock = '''                    case ICON_CLOCK:
 '''
 replace(icons, "                    case ICON_CODE:\n                        path1.moveTo(8.5f, 7.5f);",
         clock + "                    case ICON_CODE:\n                        path1.moveTo(8.5f, 7.5f);")
+replace(icons, "                    case ICON_UPDATE:\n                        stroke.setStrokeWidth(2.1f);",
+        """                    case ICON_CLOCK:
+                        c.drawPath(path1, stroke);
+                        c.drawPath(path2, stroke);
+                        break;
+                    case ICON_UPDATE:
+                        stroke.setStrokeWidth(2.1f);""")
+
+settings = java / "settings/ui/SettingsActivity.java"
+replace(settings, "import com.magiii.televipnext.updater.RepositoryUpdater;",
+        "import com.magiii.televipnext.updater.RepositoryUpdater;\n"
+        "import com.magiii.televipnext.updater.UpdateSettings;")
+replace(settings, """        }
+    }
+
+    private void ensureAllTabsBuilt()""",
+        """        }
+        if (tabIndex == TAB_TOOLS) {
+            View repository = UpdateSettings.repositoryRow(context, p);
+            repository.setBackground(UiDesign.createCardDrawable(p, dp(p.cardRadiusDp)));
+            pageCol.addView(repository, marginLp(hMargin, 0, hMargin, bMargin));
+        }
+    }
+
+    private void ensureAllTabsBuilt()""")
+
 manifest = root / "app/src/main/AndroidManifest.xml"
 replace(manifest, '''        <receiver
             android:name=".updater.ModuleReplacedReceiver"
