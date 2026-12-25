@@ -276,7 +276,7 @@ def main():
     sections = []
     if build_notes.is_file():
         sections.append(json.loads(build_notes.read_text()))
-    include_upstream = args.initial or info.get("first_parallel") or build_notes.is_file()
+    include_upstream = args.initial or info.get("first_parallel")
     if include_upstream or info["telegram_changed"]:
         sections.append(telegram_section(info["telegram_version"], info["telegram_code"]))
     if include_upstream or info["module_changed"]:
