@@ -204,6 +204,58 @@ replace(gradle, '        buildConfigField "boolean", "IS_DEV_BUILD", "${isReleas
         buildConfigField "String", "TELEGRAM_API_HASH",
                 groovy.json.JsonOutput.toJson(System.getenv("TELEGRAM_API_HASH") ?: "")''')
 
+welcome = java / "settings/ui/WelcomeGate.java"
+for color in ("0xFF28A8EA", "0xFF34C759", "0xFFFF9F0A"):
+    replace(welcome, f"                    {color},\n                    true));",
+            f"                    {color},\n                    false));")
+replace(welcome, "            return activeCount() > 0;",
+        "            return isAllAlreadyJoined() || !pendingJoinTargets().isEmpty();")
+
+welcome_test = root / ("app/src/test/java/com/magiii/televipnext/"
+                       "settings/ui/WelcomeGateTest.java")
+replace(welcome_test, """    public void communitySelectionModel_defaultsSelectAllTargets() {
+        WelcomeGate.CommunitySelectionModel model = WelcomeGate.CommunitySelectionModel.createDefault();
+        assertEquals(3, model.size());""",
+        """    public void communitySelectionModel_selectsTargetsOnlyAfterOptIn() {
+        WelcomeGate.CommunitySelectionModel model = WelcomeGate.CommunitySelectionModel.createDefault();
+        assertEquals(3, model.size());
+        assertEquals(0, model.activeCount());
+        assertFalse(model.isMasterChecked());
+        assertTrue(model.pendingJoinTargets().isEmpty());
+        assertTrue(model.toggleMaster(false));""")
+replace(welcome_test, """        assertTrue(model.toggleEntry(1, false));
+        assertEquals(2, model.activeCount());
+        assertEquals("@televipnext, @televipnext_assets", model.pendingHandlesSummary());""",
+        """        assertTrue(model.toggleEntry(1, false));
+        assertEquals(1, model.activeCount());
+        assertEquals("@televipnext_chat", model.pendingHandlesSummary());""")
+replace(welcome_test, """        assertFalse(model.toggleEntry(0, false));
+        assertEquals(3, model.activeCount());""",
+        """        assertFalse(model.toggleEntry(0, false));
+        assertEquals(1, model.activeCount());
+        assertFalse(model.isMasterChecked());
+        assertTrue(model.pendingJoinTargets().isEmpty());
+        assertTrue(model.toggleMaster(false));
+        assertEquals(3, model.activeCount());""")
+
+descriptions = {
+    "en": "Hide recurring language prompts and repeated Contacts permission requests",
+    "ru": "Скрытие окна выбора языка и повторных запросов доступа к контактам",
+}
+for bundle in sorted((root / "app/src/main/assets/lang").glob("*.json")):
+    translations = json.loads(bundle.read_text())
+    description = descriptions.get(bundle.stem)
+    if description is None:
+        description = (translations["SuppressLanguagePopup"] + " · "
+                       + translations["QuietContactsNag"])
+    text = bundle.read_text()
+    updated, count = re.subn(r'^([ \t]*"HidePromptsDesc": )"(?:[^"\\]|\\.)*"',
+                             lambda match: match[1] + json.dumps(description, ensure_ascii=False),
+                             text, flags=re.MULTILINE)
+    if count != 1:
+        raise SystemExit(f"Patch context changed in {bundle}: HidePromptsDesc")
+    bundle.write_text(updated)
+
 config = java / "core/config/ConfigManager.java"
 replace(config, "        ConfigPreferences.init();\n        load();",
         "        ConfigPreferences.init();\n        FirstInstallDefaults.apply();\n"

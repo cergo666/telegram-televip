@@ -29,7 +29,7 @@ else
 fi
 
 # Include the exact module source, with the local patch applied.
-git -C "$source" add --all app/src/main app/build.gradle
+git -C "$source" add --all app/src app/build.gradle
 git -C "$source" ls-files -z | tar -C "$source" --null -T - -czf "$PWD/build/televip-source.tar.gz"
 (cd "$source" && bash ./gradlew "${tasks[@]}" --no-daemon)
 cp "$source/app/build/outputs/apk/release/app-release-unsigned.apk" build/TeleVip.apk

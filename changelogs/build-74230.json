@@ -1,0 +1,19 @@
+{
+  "component": "build",
+  "version": "",
+  "groups": [
+    {
+      "title": {},
+      "items": [
+        {
+          "ru": "В приветствии подписка на каналы и чат разработчика по умолчанию выключена.",
+          "en": "Joining the developer channels and community chat is off by default during setup."
+        },
+        {
+          "ru": "В описании скрытия запросов Telegram оставлены только выбор языка и запрос доступа к контактам. Окна обновления Telegram скрываются автоматически.",
+          "en": "The Telegram prompts setting now describes language and Contacts permission prompts. Telegram update dialogs are suppressed automatically."
+        }
+      ]
+    }
+  ]
+}

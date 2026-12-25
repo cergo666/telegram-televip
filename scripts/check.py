@@ -54,6 +54,13 @@ def published_build(repo):
     return data
 
 
+def highest_published_build_code(repo):
+    tags = run("gh", "api", "--paginate", f"repos/{repo}/releases?per_page=100",
+               "--jq", ".[] | select(.draft == false) | .tag_name")
+    return max((int(match[1]) for tag in tags.splitlines()
+                if (match := re.fullmatch(r"build-([0-9]+)", tag))), default=0)
+
+
 def max_tested_web_version(tag):
     root = "app/src/main/java/com/magiii/televipnext"
     for relative in ("telegram/clients/ClientManager.java", "Clients/ClientManager.java"):
@@ -173,7 +180,7 @@ def main():
         write_output(False)
         return
 
-    version_code = max(telegram_code, previous["version_code"] if previous else 0) + 1
+    version_code = max(telegram_code, highest_published_build_code(repo)) + 1
     filename = f"Telegram-{telegram_version}-TeleVip-{module_tag.removeprefix('v')}-build-{version_code}"
     data = {
         "telegram_version": telegram_version,
