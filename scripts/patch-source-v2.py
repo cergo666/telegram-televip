@@ -95,6 +95,102 @@ install_source("FirstInstallDefaults.java", "core/config")
 install_source("TelegramClientIdentity.java", "")
 install_settings_migration()
 
+dialog = java / "updater/UpdateDialog.java"
+replace(dialog, "import android.app.AlertDialog;", "import android.app.Dialog;")
+replace(dialog, "import com.magiii.televipnext.design.uikit.UiDesign;",
+        "import com.magiii.televipnext.design.uikit.UiDesign;\n"
+        "import com.magiii.televipnext.design.uikit.UiDialog;")
+replace(dialog, "    private AlertDialog dialog;", """    private Dialog dialog;
+    private TextView positive;
+    private TextView negative;""")
+replace(dialog, "active != null && active.dialog.isShowing()",
+        "active != null && active.dialog != null && active.dialog.isShowing()")
+replace(dialog, "        if (active != null) active.dialog.dismiss();",
+        "        if (active != null && active.dialog != null) active.dialog.dismiss();")
+replace(dialog, """        int theme = palette.light ? android.R.style.Theme_Material_Light_Dialog_Alert
+                : android.R.style.Theme_Material_Dialog_Alert;
+""", "")
+replace(dialog, """        dialog = new AlertDialog.Builder(activity, theme)
+                .setTitle(russian ? "Доступно обновление" : "Update available")
+                .setView(body)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(russian ? "Скачать и установить" : "Download and install", null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accentBlue);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> RepositoryUpdater.downloadOrInstall(activity, release));""",
+        """        LinearLayout actions = new LinearLayout(activity);
+        actions.setGravity(android.view.Gravity.END);
+        negative = actionButton();
+        negative.setOnClickListener(v -> dialog.dismiss());
+        actions.addView(negative);
+        positive = actionButton();
+        positive.setOnClickListener(v -> RepositoryUpdater.downloadOrInstall(activity, release));
+        actions.addView(positive);
+        body.addView(actions);
+        dialog = new UiDialog.Builder(activity)
+                .setPalette(palette)
+                .setTitle(russian ? "Доступно обновление" : "Update available")
+                .setScrollableView(body)
+                .show();
+        if (dialog == null) {
+            active = null;
+            return;
+        }""")
+replace(dialog, """    private void updateControls() {""",
+        """    private TextView actionButton() {
+        TextView button = text("", 14, palette.accentBlue, true, 0);
+        button.setGravity(android.view.Gravity.CENTER);
+        button.setPadding(dp(9), 0, dp(9), 0);
+        button.setMinHeight(dp(48));
+        button.setBackground(UiDesign.createRowRipple(palette.ripple));
+        return button;
+    }
+
+    private void updateControls() {""")
+replace(dialog, "        TextView positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);\n", "")
+replace(dialog, "dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText", "negative.setText")
+
+update_settings = java / "updater/UpdateSettings.java"
+replace(update_settings, "import android.app.AlertDialog;", "import android.app.Dialog;")
+replace(update_settings, "import com.magiii.televipnext.design.uikit.UiDesign;",
+        "import com.magiii.televipnext.design.uikit.UiDesign;\n"
+        "import com.magiii.televipnext.design.uikit.UiDialog;")
+replace(update_settings, """        int theme = palette.light ? android.R.style.Theme_Material_Light_Dialog_Alert
+                : android.R.style.Theme_Material_Dialog_Alert;
+        row.setOnClickListener(v -> new AlertDialog.Builder(activity, theme)
+                .setTitle(title)
+                .setSingleChoiceItems(options, selection(), (dialog, index) -> {
+                    RepositoryUpdater.setCheckIntervalHours(HOURS[index]);
+                    summary.setText(options[index]);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show());""",
+        """        row.setOnClickListener(v -> {
+            LinearLayout choices = new LinearLayout(activity);
+            choices.setOrientation(LinearLayout.VERTICAL);
+            Dialog[] chooser = new Dialog[1];
+            for (int i = 0; i < options.length; i++) {
+                final int index = i;
+                TextView option = text(activity,
+                        i == selection() ? palette.accentBlue : palette.textPrimary, options[i], 15);
+                option.setMinHeight(dp(activity, 44));
+                option.setGravity(Gravity.CENTER_VERTICAL);
+                option.setBackground(UiDesign.createRowRipple(palette.ripple));
+                option.setOnClickListener(view -> {
+                    RepositoryUpdater.setCheckIntervalHours(HOURS[index]);
+                    summary.setText(options[index]);
+                    if (chooser[0] != null) chooser[0].dismiss();
+                });
+                choices.addView(option);
+            }
+            chooser[0] = new UiDialog.Builder(activity).setPalette(palette).setTitle(title)
+                    .setScrollableView(choices)
+                    .setNegativeButton(activity.getText(android.R.string.cancel), null)
+                    .show();
+        });""")
+
 gradle = root / "app/build.gradle"
 source_version = re.search(r'^\s*versionName "([^"]+)"', gradle.read_text(), re.MULTILINE)
 if not source_version or source_version[1] != info["module_tag"].removeprefix("v"):
