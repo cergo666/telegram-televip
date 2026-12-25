@@ -44,6 +44,8 @@ reworked_settings = {
 
 
 def update_preset(preset):
+    if preset["format"] == "televip_settings":
+        preset["format"] = "televipnext_settings"
     settings = preset["settings"]
     for old, new in renamed_settings.items():
         if old in settings:
