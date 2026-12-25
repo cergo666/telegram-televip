@@ -39,7 +39,10 @@ fi
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 
-cat build/changelog.md > "$notes"
+if [[ "${PRERELEASE:-}" == true ]]; then
+    printf '> Тестовая сборка. Скачайте APK своего варианта для ручной проверки.\n\n' > "$notes"
+fi
+cat build/changelog.md >> "$notes"
 cat >> "$notes" <<NOTES
 
 ## APK и установка
@@ -64,4 +67,8 @@ fi
 gh release upload "$tag" --clobber build/SHA256SUMS \
     build/build-info.json build/televip-source.tar.gz build/changelog.json \
     "build/$web_apk" "build/$parallel_apk" build/update-manifest.json
-gh release edit "$tag" --draft=false --latest --notes-file "$notes"
+if [[ "${PRERELEASE:-}" == true ]]; then
+    gh release edit "$tag" --draft=false --prerelease --latest=false --notes-file "$notes"
+else
+    gh release edit "$tag" --draft=false --latest --notes-file "$notes"
+fi

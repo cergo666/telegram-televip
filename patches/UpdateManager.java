@@ -16,7 +16,10 @@ import com.magiii.televipnext.language.Keys;
 import com.magiii.televipnext.language.Translator;
 import com.magiii.televipnext.utils.Utils;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.Locale;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -55,6 +58,31 @@ public final class UpdateManager {
             this.apkSize = apkSize;
             this.apkDigest = apkDigest;
             this.changelog = changelog;
+        }
+        public String getChangelogText() {
+            JSONArray sections = changelog == null ? null : changelog.optJSONArray("sections");
+            if (sections == null) return "";
+            boolean russian = "ru".equals(Locale.getDefault().getLanguage());
+            StringBuilder notes = new StringBuilder();
+            for (int i = 0; i < sections.length(); i++) {
+                JSONObject section = sections.optJSONObject(i);
+                if (section == null) continue;
+                JSONArray groups = section.optJSONArray("groups");
+                if (groups == null) continue;
+                for (int j = 0; j < groups.length(); j++) {
+                    JSONObject group = groups.optJSONObject(j);
+                    JSONArray items = group == null ? null : group.optJSONArray("items");
+                    if (items == null) continue;
+                    for (int k = 0; k < items.length(); k++) {
+                        JSONObject item = items.optJSONObject(k);
+                        if (item == null) continue;
+                        String english = item.optString("en");
+                        String line = russian ? item.optString("ru", english) : english;
+                        if (!line.isEmpty()) notes.append("- ").append(line).append('\n');
+                    }
+                }
+            }
+            return notes.toString();
         }
     }
 

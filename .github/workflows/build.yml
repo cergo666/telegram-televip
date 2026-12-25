@@ -22,6 +22,10 @@ on:
         description: Test an upgrade from the latest release to a candidate APK without publishing
         type: boolean
         default: false
+      prerelease:
+        description: Publish a signed preview without changing the stable release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,10 +48,15 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          PREVIEW_BUILD: ${{ inputs.prerelease || inputs.verify_upgrade }}
           REBUILD_CLIENT: ${{ inputs.rebuild_client || inputs.verify_upgrade }}
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current || inputs.verify_current }}
         run: |
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || sdkmanager 'build-tools;36.0.0'
+          if [[ "${PREVIEW_BUILD}" == true && "${OVERWRITE_CURRENT}" == true ]]; then
+            echo "Preview and overwrite modes are mutually exclusive." >&2
+            exit 1
+          fi
           python3 scripts/check.py
       - name: Prepare release changelog
         if: steps.check.outputs.needed == 'true' && !inputs.overwrite_current && !inputs.verify_current
@@ -178,4 +187,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: bash scripts/publish.sh

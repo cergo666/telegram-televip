@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Adapt the TeleVip Next 2.x source tree for the bundled client."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+
+def replace(path, original, replacement):
+    text = path.read_text()
+    if text.count(original) != 1:
+        raise SystemExit(f"Patch context changed in {path}: {original.splitlines()[0]}")
+    path.write_text(text.replace(original, replacement))
+
+
+root = Path(sys.argv[1])
+info = json.loads(Path("build/build-info.json").read_text())
+java = root / "app/src/main/java/com/magiii/televipnext"
+
+renames = {
+    "Configs": "core.config",
+    "application.ApplicationLoaderHook": "core.utils.HostApplicationContext",
+    "base.BaseMethodHook": "xposed.BaseMethodHook",
+    "settings.ui.UiDesign": "design.uikit.UiDesign",
+    "virtuals.ActionBar.Theme": "telegram.virtuals.actionbar.Theme",
+    "utils.Utils": "core.utils.Utils",
+}
+
+
+def install_source(name, directory):
+    text = Path("patches", name).read_text()
+    for original, new in renames.items():
+        text = text.replace("com.magiii.televipnext." + original, "com.magiii.televipnext." + new)
+    text = text.replace("ApplicationLoaderHook.getApplicationContext()", "HostApplicationContext.getApplicationContext()")
+    text = text.replace("UpdateManager", "RepositoryUpdater")
+    if name == "UpdateManager.java":
+        name = "RepositoryUpdater.java"
+        for key in ("version_code", "telegram_version", "module_tag"):
+            token = "BUILD_CODE" if key == "version_code" else key.upper()
+            text = text.replace(f"@{token}@", str(info[key]))
+    elif name == "FirstInstallDefaults.java":
+        preset = json.loads(Path("presets/first-install.json").read_text())
+        if not isinstance(preset.get("settings"), dict) or not preset["settings"] or preset.get("includes_api_keys") is not False:
+            raise SystemExit("Invalid first-install preset settings or API key flag")
+        text = text.replace("@FIRST_INSTALL_PRESET@", json.dumps(json.dumps(preset, ensure_ascii=False)))
+        text = text.replace("@FIRST_INSTALL_SETTING_COUNT@", str(len(preset["settings"])))
+    elif name == "UpdateSettings.java":
+        text = text.replace("import com.magiii.televipnext.design.uikit.UiDesign;",
+                            "import com.magiii.televipnext.design.uikit.UiDesign;\n"
+                            "import com.magiii.televipnext.design.components.UiVectorIcons;")
+        text = text.replace("UiDesign.ICON_", "UiVectorIcons.ICON_").replace("UiDesign.UiIcons.", "UiDesign.")
+    (java / directory / name).write_text(text)
+
+
+for patch in ("UpdateManager.java", "UpdateDialog.java", "UpdateInstaller.java", "UpdateSettings.java"):
+    install_source(patch, "updater")
+install_source("FirstInstallDefaults.java", "core/config")
+install_source("TelegramClientIdentity.java", "")
+
+gradle = root / "app/build.gradle"
+source_version = re.search(r'^\s*versionName "([^"]+)"', gradle.read_text(), re.MULTILINE)
+if not source_version or source_version[1] != info["module_tag"].removeprefix("v"):
+    raise SystemExit("TeleVip source version does not match the release tag")
+replace(gradle, "    compileSdk 36\n", '    compileSdk 36\n    buildToolsVersion "36.0.0"\n')
+replace(gradle, '        buildConfigField "boolean", "IS_DEV_BUILD", "${isReleaseDevBuild}"',
+        '''        buildConfigField "boolean", "IS_DEV_BUILD", "false"
+        buildConfigField "int", "TELEGRAM_API_ID", System.getenv("TELEGRAM_API_ID") ?: "0"
+        buildConfigField "String", "TELEGRAM_API_HASH",
+                groovy.json.JsonOutput.toJson(System.getenv("TELEGRAM_API_HASH") ?: "")''')
+
+config = java / "core/config/ConfigManager.java"
+replace(config, "        ConfigPreferences.init();\n        load();",
+        "        ConfigPreferences.init();\n        FirstInstallDefaults.apply();\n        load();")
+replace(config, "        childrenHidePrompts.add(hideUpdateApp);", "")
+replace(java / "core/config/ConfigPreferences.java", 'PREFS_NAME = "TeleVipNext";', 'PREFS_NAME = "TeleVip";')
+
+hide = java / "features/system/HideUpdateApp.java"
+replace(hide, '''        return XposedCompat.isEmbeddedMode()
+                || (ConfigManager.hideUpdateApp != null && ConfigManager.hideUpdateApp.isEnable());''',
+        "        return true;")
+replace(hide, "            XposedCompat.hookMethod(checkMethod, SUPPRESS_HOOK);",
+        '            XposedCompat.hookMethod(checkMethod, SUPPRESS_HOOK);\n'
+        '            android.util.Log.i("TeleVipBuild", "Telegram updater hook installed");')
+startup = java / "TeleVipNext.java"
+replace(startup, "import com.magiii.televipnext.core.config.ConfigManager;",
+        "import com.magiii.televipnext.core.config.ConfigManager;\n"
+        "import com.magiii.televipnext.features.system.HideUpdateApp;")
+replace(startup, '        if (!runSafe("ConfigManager.loadAndRead", ConfigManager::loadAndRead)) failed++;',
+        '        if (!runSafe("ConfigManager.loadAndRead", ConfigManager::loadAndRead)) failed++;\n'
+        '        if (!ConfigManager.isTeleVipPaused()) HideUpdateApp.init();')
+
+client = java / "telegram/clients/ClientManager.java"
+replace(client, "return this.pkg.equals(pkg);",
+        'return this.pkg.equals(pkg) || (this == TelegramWeb && "org.telegram.messenger.tvp".equals(pkg));')
+scope = root / "app/src/main/resources/META-INF/xposed/scope.list"
+scope.write_text(scope.read_text().rstrip() + "\norg.telegram.messenger.tvp\n")
+
+hooks = java / "HookEntry.java"
+replace(hooks, "import com.magiii.televipnext.updater.UpdateManager;",
+        "import com.magiii.televipnext.updater.RepositoryUpdater;")
+replace(hooks, "        Utils.sourceDir = appInfo != null ? appInfo.sourceDir : null;",
+        "        Utils.sourceDir = appInfo != null ? appInfo.sourceDir : null;\n"
+        "        TelegramClientIdentity.install(classLoader);")
+for line in ("                    UpdateManager.init(app);\n", "                UpdateManager.init(act);\n"):
+    replace(hooks, line, "")
+replace(hooks, "                            UpdateManager.onTelegramResumed(act);",
+        "                            RepositoryUpdater.onActivityResumed(act);\n"
+        "                            RepositoryUpdater.onTelegramResumed(act);")
+replace(hooks, '        Method resumeMethod = ReflectHelper.findMethodInHierarchy(launchClass, "onResume");',
+        '''        HMethod.hookMethod(Activity.class, "onPause", new BaseMethodHook() {
+            @Override
+            protected void beforeMethod(MethodHookParam param) {
+                if (param.thisObject instanceof Activity) {
+                    RepositoryUpdater.onTelegramPaused((Activity) param.thisObject);
+                }
+            }
+        });
+        Method resumeMethod = ReflectHelper.findMethodInHierarchy(launchClass, "onResume");''')
+
+for relative in ("settings/ui/SettingsActivity.java", "settings/ui/SettingsSearchOverlayController.java",
+                 "settings/SettingsController.java", "settings/about/CreditsSheet.java"):
+    file = java / relative
+    file.write_text(file.read_text().replace("UpdateManager", "RepositoryUpdater")
+                     .replace("RepositoryUpdater.onTeleVipNextOpened", "RepositoryUpdater.onTeleVipOpened"))
+
+credits = java / "settings/about/CreditsSheet.java"
+replace(credits, "import com.magiii.televipnext.updater.RepositoryUpdater;",
+        "import com.magiii.televipnext.updater.RepositoryUpdater;\n"
+        "import com.magiii.televipnext.updater.UpdateSettings;")
+for line in ("                RepositoryUpdater.setActiveCreditsDialog(dialog);\n",
+             "                    RepositoryUpdater.setActiveCreditsDialog(null);\n"):
+    replace(credits, line, "")
+replace(credits, "        card.addView(checkRow);",
+        "        UpdateSettings.addCheckIcon(checkRow, p, rtl);\n        card.addView(checkRow);")
+start = "        // Row 3: Auto-Check & Download Updates"
+end = "        card.addView(autoUpdateRow);"
+text = credits.read_text()
+replace(credits, text[text.index(start):text.index(end) + len(end)], '''        card.addView(UiSheetComponents.createDivider(activity, p));
+        View intervalRow = UpdateSettings.intervalRow(activity, p);
+        ui.bind(intervalRow, OPT_AUTO_UPDATE_CHECK);
+        card.addView(intervalRow);''')
+replace(credits, "RepositoryUpdater.getCachedOrLatestRelease()", "RepositoryUpdater.getLatestRelease()")
+replace(credits, "            if (rel != null && !TextUtils.isEmpty(rel.changelog)) {",
+        "            String notes = rel == null ? \"\" : rel.getChangelogText();\n"
+        "            if (!TextUtils.isEmpty(notes)) {")
+replace(credits, "formatChangelogSnippet(rel.changelog)", "formatChangelogSnippet(notes)")
+replace(credits, "rel.tag, rel.changelog", "rel.tag, notes")
+replace(credits, '''            pillTv.setText(XposedCompat.isEmbeddedMode()
+                    ? Translator.get(Keys.UpdateOpenAssetsChannelAction)
+                    : (Translator.get(Keys.UpdateInstallAction) + " " + info.tag));''',
+        '            pillTv.setText(Translator.get(Keys.UpdateInstallAction) + " " + info.tag);')
+contributors = """                    CreditsItemRenderer.populateContributorsEntrySlot(
+                            contribSlot, activity, sheet, p, mediumTf, boldTf,"""
+replace(credits, contributors,
+        """                    LinearLayout repositoryCard = new LinearLayout(activity);
+                    repositoryCard.setOrientation(LinearLayout.VERTICAL);
+                    repositoryCard.setBackground(UiDesign.createCardDrawable(p, UiSheetComponents.dp(activity, p.cardRadiusDp)));
+                    repositoryCard.addView(UpdateSettings.repositoryRow(activity, p));
+                    LinearLayout.LayoutParams repositoryLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    repositoryLp.topMargin = UiSheetComponents.dp(activity, 12);
+                    content.addView(repositoryCard, repositoryLp);
+
+""" + contributors)
+
+icons = java / "design/components/UiVectorIcons.java"
+replace(icons, "    public static final int ICON_PALETTE = 20;",
+        "    public static final int ICON_PALETTE = 20;\n    public static final int ICON_CLOCK = 21;")
+clock = '''                    case ICON_CLOCK:
+                        path1.addCircle(12f, 12f, 8f, Path.Direction.CW);
+                        path2.moveTo(12f, 7f);
+                        path2.lineTo(12f, 12f);
+                        path2.lineTo(16f, 14f);
+                        break;
+'''
+replace(icons, "                    case ICON_CODE:\n                        path1.moveTo(8.5f, 7.5f);",
+        clock + "                    case ICON_CODE:\n                        path1.moveTo(8.5f, 7.5f);")
+manifest = root / "app/src/main/AndroidManifest.xml"
+replace(manifest, '''        <receiver
+            android:name=".updater.ModuleReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+''', "")

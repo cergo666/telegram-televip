@@ -55,10 +55,20 @@ def published_build(repo):
 
 
 def max_tested_web_version(tag):
-    path = "app/src/main/java/com/magiii/televipnext/Clients/ClientManager.java"
-    payload = json.loads(run("gh", "api", f"repos/{MODULE_REPO}/contents/{path}",
-                             "--method", "GET", "-f", f"ref={tag}"))
-    source = base64.b64decode(payload["content"]).decode()
+    root = "app/src/main/java/com/magiii/televipnext"
+    for relative in ("telegram/clients/ClientManager.java", "Clients/ClientManager.java"):
+        result = subprocess.run(
+            ["gh", "api", f"repos/{MODULE_REPO}/contents/{root}/{relative}",
+             "--method", "GET", "-f", f"ref={tag}"],
+            capture_output=True, text=True,
+        )
+        if result.returncode == 0:
+            source = base64.b64decode(json.loads(result.stdout)["content"]).decode()
+            break
+        if "HTTP 404" not in result.stderr:
+            raise RuntimeError(result.stderr.strip())
+    else:
+        raise RuntimeError(f"No supported-client registry found for TeleVip {tag}")
     match = re.search(r'TelegramWeb\("org\.telegram\.messenger\.web"[^\n]*,\s*"([0-9.]+)"\)', source)
     return match[1] if match else None
 
@@ -90,6 +100,13 @@ def main():
     first_parallel = bool(previous and PARALLEL_PACKAGE not in previous.get("apks", {}))
     if not re.fullmatch(r"v?[0-9]+(?:\.[0-9]+)+", module_tag):
         raise RuntimeError(f"Unexpected TeleVip tag: {module_tag!r}")
+
+    if (previous and not overwrite
+            and version_tuple(module_tag.lstrip("v"))[0] > version_tuple(previous["module_tag"].lstrip("v"))[0]
+            and os.environ.get("PREVIEW_BUILD") != "true"):
+        print(f"TeleVip {module_tag} requires a manually approved prerelease before stable publication.")
+        write_output(False)
+        return
 
     curl = ("curl", "--silent", "--show-error", "--fail", "--location",
             "--retry", "3", "--max-time", "180", "--write-out", "%header{etag}")
@@ -139,7 +156,7 @@ def main():
         if telegram_changed:
             raise RuntimeError("Telegram in the published APK does not match the release metadata")
         previous["apks"][PARALLEL_PACKAGE] = (
-            f"Telegram-{telegram_version}-TeleVip-{module_tag.removeprefix('v')}-clone.apk")
+            previous["apks"][PARALLEL_PACKAGE].replace("-parallel.apk", "-clone.apk"))
         (directory / "build-info.json").write_text(json.dumps(previous, indent=2) + "\n")
         print(f"Overwriting build-{previous['version_code']} with the same Telegram and TeleVip versions.")
         write_output(True)

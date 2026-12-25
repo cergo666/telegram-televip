@@ -20,7 +20,11 @@ commit=$(git -C "$source" rev-parse HEAD)
 if [[ "${OVERWRITE_CURRENT:-}" == true ]]; then
     [[ "$commit" == "$(jq -er .module_commit build/build-info.json)" ]]
 fi
-python3 scripts/patch-source.py "$source"
+if [[ -f "$source/embedded/bootstrap/build.gradle" ]]; then
+    python3 scripts/patch-source-v2.py "$source"
+else
+    python3 scripts/patch-source.py "$source"
+fi
 
 # Include the exact module source, with the local patch applied.
 git -C "$source" add --all app/src/main app/build.gradle
