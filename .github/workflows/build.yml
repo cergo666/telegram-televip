@@ -1,9 +1,7 @@
 name: Build Telegram with TeleVip
-run-name: ${{ github.event_name == 'schedule' && 'Hourly release check' || (inputs.verify_current || inputs.verify_upgrade) && 'Android tests (no release)' || 'Manual build or release check' }}
+run-name: ${{ (inputs.verify_current || inputs.verify_upgrade) && 'Android tests (no release)' || 'Manual build or release check' }}
 
 on:
-  schedule:
-    - cron: '50 * * * *'
   workflow_dispatch:
     inputs:
       rebuild_client:
