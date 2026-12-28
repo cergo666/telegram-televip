@@ -30,6 +30,8 @@ TECHNICAL_NAMES = re.compile(
     r"[A-Z][A-Z0-9]+)(?!\w)"
 )
 GROUP_NAMES = {
+    "New": "Новые возможности",
+    "Fixes": "Исправления",
     "Features": "Новые возможности",
     "Bug Fixes": "Исправления",
     "Other Changes": "Другие изменения",
@@ -122,7 +124,7 @@ def module_section(tag):
     count = 0
     for line in (release.get("body") or "").splitlines():
         line = line.strip()
-        if not line or line.startswith("**Full Changelog**"):
+        if not line or line.startswith(("**Full Changelog**", "**Patched APK (Non-Root):**")):
             continue
         if heading := re.fullmatch(r"#{1,6}\s+(.+)", line):
             if current["items"]:

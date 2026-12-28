@@ -53,5 +53,19 @@
     "pins: resolve Telegraph pin limit fields and 1-arg applyAppConfig": "Исправлен поиск полей лимита закреплений в Telegraph и одноаргументного метода applyAppConfig.",
     "assets: embed JSON assets into module DEX and lazy-load languages": "Ресурсы JSON встроены в DEX модуля. Переводы загружаются по мере необходимости.",
     "i18n: update Japanese (ja) localization (#5)": "Обновлён японский перевод интерфейса (ja, #5)."
+  },
+  "televip:v2.0.1": {
+    "Bot inline button translate (with Show Original restore)": "Добавлен перевод текста на встроенных кнопках ботов с возможностью вернуть оригинал.",
+    "Local Chat Remarks with live refresh & R8 search": "Добавлены локальные заметки к чатам. Они обновляются сразу и доступны в поиске на сборках с обфускацией R8.",
+    "Default video speed (0.25x–3x) & quality (Auto / Highest / Original)": "Можно выбрать скорость видео по умолчанию от 0,25× до 3× и качество — автоматическое, максимальное или исходное.",
+    "Unread priority scope (All / Groups & Channels)": "Приоритет непрочитанных теперь можно применять ко всем чатам либо только к группам и каналам.",
+    "Stop forwarded GIFs from auto-saving to Recent GIFs": "Можно отключить добавление пересланных GIF в список недавних.",
+    "Call recordings auto-send to Saved Messages (opt-in)": "Добавлена опция автоматической отправки записей звонков в «Избранное».",
+    "Auto-Forward to forum topics & Anti-Delete allowlist/topic filter": "Автопересылка поддерживает темы форумов. Для архива удалённых сообщений добавлены список разрешённых чатов и фильтр по темам.",
+    "DeepSeek ASR, bilingual styles, voice/outgoing bubble translate & separate outgoing language": "Добавлены распознавание речи через DeepSeek, стили двуязычного перевода, перевод голосовых и исходящих сообщений в пузырях и отдельный язык перевода для исходящих.",
+    "Plus Messenger AdMob ad blocker": "В Plus Messenger добавлена блокировка рекламы AdMob.",
+    "Dark-theme loader/icon contrast, Liquid Glass menus & Reading Checkpoints": "Улучшен контраст индикатора загрузки и значков в тёмной теме. Исправлены меню Liquid Glass и закладки на местах чтения.",
+    "Voice auto-advance, fork double-tap seek, global channel/group mute & SMS Fee Bypass notice": "Исправлены автоматический переход к следующему голосовому, перемотка двойным нажатием в форках, глобальное отключение звука в группах и каналах и уведомление о платной SMS.",
+    "Removed Safe Mode; fixed Hidden Chats cold start, R8 TL cache & 25-client support (Cherrygram, Turrit, iMe, Plus, Nekogram, Beta 13.5+)": "Удалён безопасный режим модуля. Исправлены запуск скрытых чатов после перезапуска, кэш TL на сборках с обфускацией R8 и совместимость с поддерживаемыми клиентами, включая Telegram Beta 13.5+."
   }
 }
