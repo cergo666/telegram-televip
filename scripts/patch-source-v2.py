@@ -208,8 +208,10 @@ welcome = java / "settings/ui/WelcomeGate.java"
 for color in ("0xFF28A8EA", "0xFF34C759", "0xFFFF9F0A"):
     replace(welcome, f"                    {color},\n                    true));",
             f"                    {color},\n                    false));")
-replace(welcome, "            return activeCount() > 0;",
-        "            return isAllAlreadyJoined() || !pendingJoinTargets().isEmpty();")
+has_pending_joins = "boolean hasPendingJoins()" in welcome.read_text()
+if not has_pending_joins:
+    replace(welcome, "            return activeCount() > 0;",
+            "            return isAllAlreadyJoined() || !pendingJoinTargets().isEmpty();")
 
 welcome_test = root / ("app/src/test/java/com/magiii/televipnext/"
                        "settings/ui/WelcomeGateTest.java")
@@ -237,6 +239,16 @@ replace(welcome_test, """        assertFalse(model.toggleEntry(0, false));
         assertTrue(model.pendingJoinTargets().isEmpty());
         assertTrue(model.toggleMaster(false));
         assertEquals(3, model.activeCount());""")
+
+if has_pending_joins:
+    for test_name in (
+        "masterUnchecksWhenAlreadyMemberAndUnjoinedDeselected",
+        "uncheckingRemainingChildrenUnchecksMaster",
+        "asyncMembershipArrivalDoesNotRecheckDeselectedMaster",
+    ):
+        setup = (f"    public void communitySelectionModel_{test_name}() {{\n"
+                 "        WelcomeGate.CommunitySelectionModel model = WelcomeGate.CommunitySelectionModel.createDefault();")
+        replace(welcome_test, setup, setup + "\n        assertTrue(model.toggleMaster(false));")
 
 descriptions = {
     "en": "Hide recurring language prompts and repeated Contacts permission requests",
@@ -274,9 +286,11 @@ startup = java / "TeleVipNext.java"
 replace(startup, "import com.magiii.televipnext.core.config.ConfigManager;",
         "import com.magiii.televipnext.core.config.ConfigManager;\n"
         "import com.magiii.televipnext.features.system.HideUpdateApp;")
-replace(startup, '        if (!runSafe("ConfigManager.loadAndRead", ConfigManager::loadAndRead)) failed++;',
-        '        if (!runSafe("ConfigManager.loadAndRead", ConfigManager::loadAndRead)) failed++;\n'
-        '        if (!ConfigManager.isTeleVipPaused()) HideUpdateApp.init();')
+updater_hook = "HideUpdateApp.init();"
+if "boolean isTeleVipPaused()" in config.read_text():
+    updater_hook = "if (!ConfigManager.isTeleVipPaused()) " + updater_hook
+startup_config = '        if (!runSafe("ConfigManager.loadAndRead", ConfigManager::loadAndRead)) failed++;'
+replace(startup, startup_config, startup_config + "\n        " + updater_hook)
 
 client = java / "telegram/clients/ClientManager.java"
 replace(client, "return this.pkg.equals(pkg);",
