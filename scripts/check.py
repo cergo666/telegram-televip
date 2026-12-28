@@ -108,12 +108,14 @@ def main():
     if not re.fullmatch(r"v?[0-9]+(?:\.[0-9]+)+", module_tag):
         raise RuntimeError(f"Unexpected TeleVip tag: {module_tag!r}")
 
-    if (previous and not overwrite
-            and version_tuple(module_tag.lstrip("v"))[0] > version_tuple(previous["module_tag"].lstrip("v"))[0]
-            and os.environ.get("PREVIEW_BUILD") != "true"):
-        print(f"TeleVip {module_tag} requires a manually approved prerelease before stable publication.")
-        write_output(False)
-        return
+    if previous and not overwrite and os.environ.get("PREVIEW_BUILD") != "true":
+        previous_tag = previous["module_tag"]
+        major_upgrade = version_tuple(module_tag.lstrip("v"))[0] > version_tuple(previous_tag.lstrip("v"))[0]
+        held_for_testing = module_tag == os.environ.get("PREVIEW_ONLY_MODULE_TAG") and module_tag != previous_tag
+        if major_upgrade or held_for_testing:
+            print(f"TeleVip {module_tag} requires a manually approved prerelease before stable publication.")
+            write_output(False)
+            return
 
     curl = ("curl", "--silent", "--show-error", "--fail", "--location",
             "--retry", "3", "--max-time", "180", "--write-out", "%header{etag}")
