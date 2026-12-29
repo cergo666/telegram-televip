@@ -67,5 +67,16 @@
     "Dark-theme loader/icon contrast, Liquid Glass menus & Reading Checkpoints": "Улучшен контраст индикатора загрузки и значков в тёмной теме. Исправлены меню Liquid Glass и закладки на местах чтения.",
     "Voice auto-advance, fork double-tap seek, global channel/group mute & SMS Fee Bypass notice": "Исправлены автоматический переход к следующему голосовому, перемотка двойным нажатием в форках, глобальное отключение звука в группах и каналах и уведомление о платной SMS.",
     "Removed Safe Mode; fixed Hidden Chats cold start, R8 TL cache & 25-client support (Cherrygram, Turrit, iMe, Plus, Nekogram, Beta 13.5+)": "Удалён безопасный режим модуля. Исправлены запуск скрытых чатов после перезапуска, кэш TL на сборках с обфускацией R8 и совместимость с поддерживаемыми клиентами, включая Telegram Beta 13.5+."
+  },
+  "televip:v2.0.2": {
+    "Local Premium mode picker (Off / Safe / Full with server, story & voice guards) and standalone Local Limits section": "Добавлен выбор режима локального Premium — выключен, безопасный или полный. Настройки локальных лимитов вынесены в отдельный раздел.",
+    "Virtual Auto-Category folder tabs and per-account Startup Folder": "Добавлены виртуальные папки с автоматической категоризацией и выбор папки при запуске для каждого аккаунта.",
+    "Single-user message list view (Search Messages by Sender & group member menu)": "Можно открыть список сообщений отдельного участника через поиск по отправителю или меню участника группы.",
+    "In-place media caption translation in PhotoViewer and attachment preview": "Подписи к медиа теперь можно переводить прямо в просмотрщике фото и при предпросмотре вложений.",
+    "Turrit shield & shadow-ban filter importer with editable filter chips": "Добавлен импорт фильтров Turrit Shield и теневого бана с возможностью редактировать отдельные условия.",
+    "Per-message Stars fee badge in chat composer": "В поле ввода отображается значок со стоимостью отправки одного сообщения в звёздах.",
+    "Canonicalized NekoX/Nagram/Momogram/Hihigram Translate option (2008 -> 29) to prevent duplicate Translate entries in Menu Hub Edit mode": "В NekoX, Nagram, Momogram и Hihigram устранено дублирование пункта «Перевести» при редактировании меню.",
+    "Native HLS video quality handoff in PhotoViewer": "Исправлено переключение качества HLS-видео в штатном просмотрщике.",
+    "Cherrygram ghost pill overlap, Zalgo blank names, HidePhone in UserInfoActivity & AutoMapping stability": "Исправлены наложение индикатора режима невидимости в Cherrygram, пустые имена после фильтрации Zalgo и скрытие номера в UserInfoActivity. Повышена стабильность автоматического сопоставления классов."
   }
 }

@@ -46,7 +46,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIEW_ONLY_MODULE_TAG: v2.0.1
+          PREVIEW_ONLY_MODULE_TAG: v2.0.2
           PREVIEW_BUILD: ${{ inputs.prerelease || inputs.verify_upgrade }}
           REBUILD_CLIENT: ${{ inputs.rebuild_client || inputs.verify_upgrade }}
           OVERWRITE_CURRENT: ${{ inputs.overwrite_current || inputs.verify_current }}
