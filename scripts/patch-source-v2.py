@@ -347,6 +347,15 @@ replace(hooks, '        Method resumeMethod = ReflectHelper.findMethodInHierarch
         });
         Method resumeMethod = ReflectHelper.findMethodInHierarchy(launchClass, "onResume");''')
 
+if web_1350:
+    install_source("NetworkResumeCheck.java", "")
+    pause_call = "                    RepositoryUpdater.onTelegramPaused((Activity) param.thisObject);"
+    replace(hooks, pause_call, pause_call + "\n"
+            "                    if (launchClass.isInstance(param.thisObject)) NetworkResumeCheck.onPaused();")
+    resume_call = "                            RepositoryUpdater.onTelegramResumed(act);"
+    replace(hooks, resume_call, resume_call + "\n"
+            "                            NetworkResumeCheck.onResumed(act);")
+
 for relative in ("settings/ui/SettingsActivity.java", "settings/ui/SettingsSearchOverlayController.java",
                  "settings/SettingsController.java", "settings/about/CreditsSheet.java"):
     file = java / relative

@@ -1,0 +1,15 @@
+{
+  "component": "build",
+  "version": "",
+  "groups": [
+    {
+      "title": {},
+      "items": [
+        {
+          "ru": "После глубокого сна приложение один раз повторно проверяет сеть, если Telegram остаётся на экране «Подключение…» или продолжает подключаться к прокси.",
+          "en": "After deep sleep, the app checks the network once more if Telegram is still connecting directly or through a proxy."
+        }
+      ]
+    }
+  ]
+}
