@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Adapt the TeleVip Next 2.x source tree for the bundled client."""
 
+import hashlib
 import json
 import re
 import sys
@@ -17,6 +18,13 @@ def replace(path, original, replacement):
 root = Path(sys.argv[1])
 info = json.loads(Path("build/build-info.json").read_text())
 java = root / "app/src/main/java/com/magiii/televipnext"
+
+# R8 names below are specific to the official Web APK at this exact digest.
+# Repackaging changes the package ID, but keeps these Java class and method names.
+with Path("build/Telegram.apk").open("rb") as apk:
+    web_1350 = hashlib.file_digest(apk, "sha256").hexdigest() == (
+        "6c14dc1eaea56bb7bd042ec89b97cec667a442caffb85225686c2e8be6e59be9"
+    )
 
 renames = {
     "language": "core.i18n",
@@ -282,10 +290,29 @@ replace(hide, '''        return XposedCompat.isEmbeddedMode()
 replace(hide, "            XposedCompat.hookMethod(checkMethod, SUPPRESS_HOOK);",
         '            XposedCompat.hookMethod(checkMethod, SUPPRESS_HOOK);\n'
         '            android.util.Log.i("TeleVipBuild", "Telegram updater hook installed");')
+if web_1350:
+    replace(hide, 'launchCls, Obfuscate.getMethodName("LaunchActivity", "checkAppUpdate"));',
+            'launchCls, "A");')
+    replace(hide, 'ClassLoad.getClass(ClassNames.TL_HELP_APP_UPDATE, Utils.classLoader, false);\n'
+            '        if (tlAppUpdateCls != null) {',
+            'ReflectHelper.findClassIfExists("gxc", Utils.classLoader);\n'
+            '        if (tlAppUpdateCls != null) {')
+    replace(hide, 'String showName = Obfuscate.getMethodName("LaunchActivity", "showUpdateActivity");',
+            'String showName = "N0";')
 startup = java / "TeleVipNext.java"
 replace(startup, "import com.magiii.televipnext.core.config.ConfigManager;",
         "import com.magiii.televipnext.core.config.ConfigManager;\n"
         "import com.magiii.televipnext.features.system.HideUpdateApp;")
+replace(startup, "import com.magiii.televipnext.telegram.obfuscate.ObfuscationManager;",
+        "import com.magiii.televipnext.telegram.obfuscate.ObfuscationManager;\n"
+        "import com.magiii.televipnext.telegram.obfuscate.Obfuscate;\n"
+        "import com.magiii.televipnext.core.utils.Utils;")
+sign_in_request = '"tdd"' if web_1350 else (
+    'Obfuscate.getClassName("org.telegram.tgnet.TLRPC$TL_auth_sendCode")'
+)
+resolver_step = '        if (!runSafe("ObfuscationManager.initRuntimeResolver", ObfuscationManager::initRuntimeResolver)) failed++;'
+replace(startup, resolver_step, resolver_step + "\n"
+        f"        TelegramClientIdentity.installSignIn(Utils.classLoader, {sign_in_request});")
 updater_hook = "HideUpdateApp.init();"
 if "boolean isTeleVipPaused()" in config.read_text():
     updater_hook = "if (!ConfigManager.isTeleVipPaused()) " + updater_hook
@@ -303,7 +330,7 @@ replace(hooks, "import com.magiii.televipnext.updater.UpdateManager;",
         "import com.magiii.televipnext.updater.RepositoryUpdater;")
 replace(hooks, "        Utils.sourceDir = appInfo != null ? appInfo.sourceDir : null;",
         "        Utils.sourceDir = appInfo != null ? appInfo.sourceDir : null;\n"
-        "        TelegramClientIdentity.install(classLoader);")
+        "        TelegramClientIdentity.installConnection(classLoader);")
 for line in ("                    UpdateManager.init(app);\n", "                UpdateManager.init(act);\n"):
     replace(hooks, line, "")
 replace(hooks, "                            UpdateManager.onTelegramResumed(act);",

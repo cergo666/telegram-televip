@@ -14,6 +14,11 @@ final class TelegramClientIdentity {
     private TelegramClientIdentity() {}
 
     static void install(ClassLoader loader) {
+        installConnection(loader);
+        installSignIn(loader, "org.telegram.tgnet.TLRPC$TL_auth_sendCode");
+    }
+
+    static void installConnection(ClassLoader loader) {
         if (BuildConfig.TELEGRAM_API_ID == 0) return;
         try {
             Class<?> connections =
@@ -22,8 +27,22 @@ final class TelegramClientIdentity {
                     String.class, String.class, String.class, String.class, String.class,
                     String.class, String.class, String.class, String.class,
                     int.class, long.class, boolean.class, boolean.class);
-            Class<?> request =
-                    Class.forName("org.telegram.tgnet.TLRPC$TL_auth_sendCode", false, loader);
+            XposedCompat.hookMethod(init, new BaseMethodHook() {
+                @Override
+                protected void beforeMethod(MethodHookParam param) {
+                    param.args[2] = BuildConfig.TELEGRAM_API_ID;
+                    Log.i(TAG, "Registered Telegram API identity configured");
+                }
+            });
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            Log.e(TAG, "Telegram connection identity hook unavailable", failure);
+        }
+    }
+
+    static void installSignIn(ClassLoader loader, String requestName) {
+        if (BuildConfig.TELEGRAM_API_ID == 0) return;
+        try {
+            Class<?> request = Class.forName(requestName, false, loader);
             Class<?> serialization =
                     Class.forName("org.telegram.tgnet.OutputSerializedData", false, loader);
             Method serialize = request.getDeclaredMethod("serializeToStream", serialization);
@@ -32,13 +51,6 @@ final class TelegramClientIdentity {
             Field settings = request.getField("settings");
             Field allowFirebase = settings.getType().getField("allow_firebase");
 
-            XposedCompat.hookMethod(init, new BaseMethodHook() {
-                @Override
-                protected void beforeMethod(MethodHookParam param) {
-                    param.args[2] = BuildConfig.TELEGRAM_API_ID;
-                    Log.i(TAG, "Registered Telegram API identity configured");
-                }
-            });
             XposedCompat.hookMethod(serialize, new BaseMethodHook() {
                 @Override
                 protected void beforeMethod(MethodHookParam param) {

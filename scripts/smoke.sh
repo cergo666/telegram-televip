@@ -35,7 +35,10 @@ wait_for_startup() {
         sleep 2
     done
 
-    adb logcat -d -t 1500 | tail -250
+    printf 'Startup checks did not pass for %s\n' "$package" >&2
+    adb logcat -d -s TeleVipBuild:V AndroidRuntime:E >&2
+    adb logcat -b crash -d >&2
+    adb shell dumpsys activity activities | sed -n '/topResumedActivity=\|mResumedActivity:/p' >&2
     return 1
 }
 
